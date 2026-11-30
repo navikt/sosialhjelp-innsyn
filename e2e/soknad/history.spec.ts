@@ -127,7 +127,9 @@ test.describe("History", () => {
 
         await expect(page.getByRole("listitem").filter({ hasText: /Du sendte inn dokumentasjon/ })).toBeVisible();
 
-        const utbetalingEvent = page.getByRole("listitem").filter({ hasText: /Dine utbetalinger har blitt oppdatert/ });
+        const utbetalingEvent = page
+            .getByRole("listitem")
+            .filter({ hasText: /En utbetaling knyttet til denne søknaden har blitt oppdatert/ });
         await expect(utbetalingEvent).toBeVisible();
         await expect(utbetalingEvent.getByRole("link", { name: "Se dine utbetalinger" })).toBeVisible();
     });
@@ -254,9 +256,9 @@ test.describe("History", () => {
 
         // Annullert skjules, nyeste først
         await expect(steg).toHaveCount(3);
-        await expect(steg.nth(0)).toContainText("En utbetaling er stoppet");
+        await expect(steg.nth(0)).toContainText("En utbetaling knyttet til denne søknaden har blitt stoppet");
         await expect(steg.nth(0).getByRole("link", { name: "Se dine utbetalinger" })).toBeVisible();
-        await expect(steg.nth(1)).toContainText("Dine utbetalinger har blitt oppdatert");
-        await expect(steg.nth(2)).toContainText("Dine utbetalinger har blitt oppdatert");
+        await expect(steg.nth(1)).toContainText("En utbetaling knyttet til denne søknaden har blitt oppdatert");
+        await expect(steg.nth(2)).toContainText("En utbetaling knyttet til denne søknaden har blitt oppdatert");
     });
 });

@@ -60,7 +60,6 @@ const useHistory = (ref: RefObject<HTMLLIElement | null>, refIndex: number) => {
     const steps = R.pipe(
         data,
         mapReduce,
-        // Annullert vises bevisst ikke. Filtreres før map, så refIndex/fokus stemmer.
         R.filter((hendelse) => !(hendelse.type === "UtbetalingerOppdatert" && hendelse.status === "ANNULLERT")),
         R.sortBy([R.prop("tidspunkt"), "desc"]),
         R.map((hendelse, index) => {
