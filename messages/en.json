@@ -176,7 +176,11 @@
             "tittel": "You appealed a decision"
         },
         "UtbetalingerOppdatertEvent": {
-            "tittel": "Your payments have been updated",
+            "tittel": "A payment linked to this application has been updated",
+            "beskrivelse": "See your payments"
+        },
+        "UtbetalingStoppetEvent": {
+            "tittel": "A payment linked to this application has been stopped",
             "beskrivelse": "See your payments"
         },
         "DokumentasjonskravEvent": {

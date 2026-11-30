@@ -189,7 +189,11 @@
             "tittel": "Du klaget på et vedtak"
         },
         "UtbetalingerOppdatertEvent": {
-            "tittel": "Dine utbetalinger har blitt oppdatert",
+            "tittel": "En utbetaling knyttet til denne søknaden har blitt oppdatert",
+            "beskrivelse": "Se dine utbetalinger"
+        },
+        "UtbetalingStoppetEvent": {
+            "tittel": "En utbetaling knyttet til denne søknaden har blitt stoppet",
             "beskrivelse": "Se dine utbetalinger"
         },
         "DokumentasjonskravEvent": {
