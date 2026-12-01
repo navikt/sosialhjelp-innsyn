@@ -1,23 +1,53 @@
 import { Link as AkselLink, BodyLong, VStack } from "@navikt/ds-react";
 import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
-import { useParams } from "next/navigation";
-import { KlageRef } from "@generated/model";
+import { useParams, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { KlageRef, KlageUtkastRef } from "@generated/model";
 import DigisosLinkCard from "@components/statusCard/DigisosLinkCard";
 import useKlageEnabled from "@hooks/useKlageEnabled";
 import { addWeeks, endOfDay, isAfter, parseISO } from "date-fns";
 import { tz } from "@date-fns/tz";
 import { ReactNode } from "react";
 import { erEttersendelsesfristUtlopt, getEttersendelsesfrist } from "@utils/ettersendelsesfrist";
+import {
+    getGetDraftsQueryKey,
+    getHentKlagerQueryKey,
+    useCreateDraft,
+} from "@generated/klage-controller/klage-controller";
+import { FetchError } from "../../../../../custom-fetch";
 
 interface Props {
     vedtakId: string;
     vedtaksdato: string;
     kanKlage: boolean;
     innsendtKlage?: KlageRef;
+    utkast?: KlageUtkastRef;
 }
 
-const KlageInfo = ({ vedtakId, vedtaksdato, kanKlage, innsendtKlage }: Props) => {
+const KlageInfo = ({ vedtakId, vedtaksdato, kanKlage, innsendtKlage, utkast }: Props) => {
     const { id: fiksDigisosId } = useParams<{ id: string }>();
+    const router = useRouter();
+    const queryClient = useQueryClient();
+    const createDraft = useCreateDraft({
+        mutation: {
+            onSuccess: async ({ klageId }) => {
+                await queryClient.invalidateQueries({ queryKey: getGetDraftsQueryKey(fiksDigisosId) });
+                router.push(`/klage/opprett/${fiksDigisosId}/${vedtakId}/${klageId}`);
+            },
+            onError: async (error) => {
+                const finnesAllerede =
+                    error instanceof FetchError &&
+                    error.status === 400 &&
+                    (error.responseBody as { type?: string } | undefined)?.type === "klage_ikke_tilgjengelig";
+                if (finnesAllerede) {
+                    await Promise.all([
+                        queryClient.invalidateQueries({ queryKey: getGetDraftsQueryKey(fiksDigisosId) }),
+                        queryClient.invalidateQueries({ queryKey: getHentKlagerQueryKey(fiksDigisosId) }),
+                    ]);
+                }
+            },
+        },
+    });
 
     const t = useTranslations("KlageInfo");
     const locale = useLocale();
@@ -78,6 +108,16 @@ const KlageInfo = ({ vedtakId, vedtaksdato, kanKlage, innsendtKlage }: Props) =>
             );
         }
 
+        const klagefristBeskrivelse = t.rich("klagefrist", {
+            dato: format.dateTime(klagefrist, {
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
+                timeZone: "Europe/Oslo",
+            }),
+            strong: (chunks) => <b>{chunks}</b>,
+        });
+
         return (
             <VStack gap="space-16">
                 <BodyLong>
@@ -85,21 +125,27 @@ const KlageInfo = ({ vedtakId, vedtaksdato, kanKlage, innsendtKlage }: Props) =>
                         klageinfo: KlageInfoLenke,
                     })}
                 </BodyLong>
-                <DigisosLinkCard
-                    href={`/klage/opprett/${fiksDigisosId}/${vedtakId}`}
-                    dataColor="accent"
-                    description={t.rich("klagefrist", {
-                        dato: format.dateTime(klagefrist, {
-                            day: "2-digit",
-                            month: "2-digit",
-                            year: "numeric",
-                            timeZone: "Europe/Oslo",
-                        }),
-                        strong: (chunks) => <b>{chunks}</b>,
-                    })}
-                >
-                    {t("klageKnapp")}
-                </DigisosLinkCard>
+                {utkast ? (
+                    <DigisosLinkCard
+                        href={`/klage/opprett/${fiksDigisosId}/${vedtakId}/${utkast.klageId}`}
+                        dataColor="accent"
+                        description={klagefristBeskrivelse}
+                    >
+                        {t("fortsettKlage")}
+                    </DigisosLinkCard>
+                ) : (
+                    <>
+                        <DigisosLinkCard
+                            dataColor="accent"
+                            description={klagefristBeskrivelse}
+                            loading={createDraft.isPending}
+                            onClick={() => createDraft.mutate({ fiksDigisosId, vedtakId })}
+                        >
+                            {t("klageKnapp")}
+                        </DigisosLinkCard>
+                        {createDraft.isError && <BodyLong role="alert">{t("opprettFeilet")}</BodyLong>}
+                    </>
+                )}
             </VStack>
         );
     }

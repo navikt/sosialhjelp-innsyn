@@ -1,6 +1,6 @@
 import { BankNoteIcon, EnvelopeClosedIcon } from "@navikt/aksel-icons";
 import { Box, BodyShort, VStack, Bleed } from "@navikt/ds-react";
-import { KlageRef, VedtakDto } from "@generated/model";
+import { KlageRef, KlageUtkastRef, VedtakDto } from "@generated/model";
 import { useTranslations } from "next-intl";
 
 import DigisosLinkCard from "@components/statusCard/DigisosLinkCard";
@@ -10,9 +10,10 @@ import VedtakTittel from "./VedtakTittel";
 interface Props {
     vedtak: VedtakDto;
     innsendtKlage?: KlageRef;
+    utkast?: KlageUtkastRef;
 }
 
-const VedtakPanel = ({ vedtak, innsendtKlage }: Props) => {
+const VedtakPanel = ({ vedtak, innsendtKlage, utkast }: Props) => {
     const t = useTranslations("Vedtak");
     const visKommendeUtbetalingerLenke = vedtak.utfall === "INNVILGET" || vedtak.utfall === "DELVIS_INNVILGET";
 
@@ -61,6 +62,7 @@ const VedtakPanel = ({ vedtak, innsendtKlage }: Props) => {
             <Box padding="space-16" borderWidth="1 0 0 0" borderColor="neutral-subtle" background="neutral-soft">
                 <KlageInfo
                     innsendtKlage={innsendtKlage}
+                    utkast={utkast}
                     vedtakId={vedtak.id}
                     vedtaksdato={vedtak.dato}
                     kanKlage={vedtak.kanKlage}

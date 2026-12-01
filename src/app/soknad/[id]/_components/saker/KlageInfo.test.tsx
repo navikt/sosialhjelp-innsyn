@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@test/test-utils";
+import { queryClient, render, screen, waitFor } from "@test/test-utils";
+import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../../../../../../messages/nb.json";
 import enMessages from "../../../../../../messages/en.json";
@@ -8,7 +9,11 @@ import nnMessages from "../../../../../../messages/nn.json";
 import { server } from "../../../../../mocks/server";
 import KlageInfo from "./KlageInfo";
 
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: "soknad-1" }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({
+    useParams: () => ({ id: "soknad-1" }),
+    useRouter: () => ({ push, replace: vi.fn() }),
+}));
 vi.mock("@i18n/navigation", () => ({
     Link: (props: React.ComponentProps<"a">) => <a {...props} />,
 }));
@@ -100,22 +105,41 @@ describe("KlageInfo", () => {
     it("shows the klage link when kanSendeKlage is true", async () => {
         server.use(http.get(url, () => HttpResponse.json({ kanSendeKlage: true })));
         render(<KlageInfo vedtakId="vedtak-1" vedtaksdato={new Date().toISOString()} kanKlage={true} />);
-        expect(await screen.findByRole("link", { name: "Klag på vedtaket" })).toHaveAttribute(
-            "href",
-            "/klage/opprett/soknad-1/vedtak-1"
+        server.use(
+            http.post("*/api/v1/innsyn/soknad-1/klage/vedtak-1/opprett", () =>
+                HttpResponse.json({ klageId: "ny-klage" })
+            )
         );
+        const user = userEvent.setup();
+        await user.click(await screen.findByRole("button", { name: "Klag på vedtaket" }));
+        await waitFor(() => expect(push).toHaveBeenCalledWith("/klage/opprett/soknad-1/vedtak-1/ny-klage"));
+    });
+
+    it("refetches drafts and klager when the klage already exists", async () => {
+        server.use(http.get(url, () => HttpResponse.json({ kanSendeKlage: true })));
+        server.use(
+            http.post("*/api/v1/innsyn/soknad-1/klage/vedtak-1/opprett", () =>
+                HttpResponse.json({ type: "klage_ikke_tilgjengelig" }, { status: 400 })
+            )
+        );
+        const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+        render(<KlageInfo vedtakId="vedtak-1" vedtaksdato={new Date().toISOString()} kanKlage={true} />);
+        await userEvent.click(await screen.findByRole("button", { name: "Klag på vedtaket" }));
+
+        await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(2));
+        expect(push).not.toHaveBeenCalled();
     });
 
     it("hides the klage link when kanSendeKlage is false", async () => {
         server.use(http.get(url, () => HttpResponse.json({ kanSendeKlage: false })));
         render(<KlageInfo vedtakId="vedtak-1" vedtaksdato={new Date().toISOString()} kanKlage={true} />);
-        await expect(screen.findByRole("link", { name: "Klag på vedtaket" }, { timeout: 100 })).rejects.toThrow();
+        await expect(screen.findByRole("button", { name: "Klag på vedtaket" }, { timeout: 100 })).rejects.toThrow();
     });
 
     it("hides the klage link when the call fails", async () => {
         server.use(http.get(url, () => HttpResponse.json({ error: "x" }, { status: 500 })));
         render(<KlageInfo vedtakId="vedtak-1" vedtaksdato={new Date().toISOString()} kanKlage={true} />);
-        await expect(screen.findByRole("link", { name: "Klag på vedtaket" }, { timeout: 100 })).rejects.toThrow();
+        await expect(screen.findByRole("button", { name: "Klag på vedtaket" }, { timeout: 100 })).rejects.toThrow();
     });
 
     it("Shows klagefrist as vedtaksdato + 4 weeks", async () => {
@@ -151,7 +175,7 @@ describe("KlageInfo", () => {
                 `https://www.nav.no/klagerettigheter${suffix}`
             );
             expect(
-                screen.queryByRole("link", { name: /Klag på vedtaket|Appeal the decision/ })
+                screen.queryByRole("button", { name: /Klag på vedtaket|Appeal the decision/ })
             ).not.toBeInTheDocument();
             if (locale === "nb") {
                 expect(screen.getByText(/Klagefristen har utløpt/)).toHaveTextContent(
@@ -169,7 +193,7 @@ describe("KlageInfo", () => {
         server.use(http.get(url, () => HttpResponse.json({ kanSendeKlage: true })));
         render(<KlageInfo vedtakId="vedtak-1" vedtaksdato={vedtaksdato} kanKlage={true} />);
 
-        expect(await screen.findByRole("link", { name: "Klag på vedtaket" })).toBeInTheDocument();
+        expect(await screen.findByRole("button", { name: "Klag på vedtaket" })).toBeInTheDocument();
     });
 
     it("shows appeal information when digital appeals are unavailable and the deadline has passed", async () => {
@@ -187,11 +211,63 @@ describe("KlageInfo", () => {
         server.use(http.get(url, () => HttpResponse.json({ kanSendeKlage: true })));
         const dato = new Date().toISOString();
         const { rerender } = render(<KlageInfo vedtakId="vedtak-1" vedtaksdato={dato} kanKlage={true} />);
-        expect(await screen.findByRole("link", { name: "Klag på vedtaket" })).toBeInTheDocument();
+        expect(await screen.findByRole("button", { name: "Klag på vedtaket" })).toBeInTheDocument();
         rerender(<KlageInfo vedtakId="vedtak-1" vedtaksdato={dato} kanKlage={false} />);
         expect(
             await screen.findByRole("link", { name: "Les mer om dine klagerettigheter og hvordan du klager" })
         ).toBeInTheDocument();
-        expect(screen.queryByRole("link", { name: "Klag på vedtaket" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Klag på vedtaket" })).not.toBeInTheDocument();
+    });
+});
+
+describe("KlageInfo knapp avhengig av klagens tilstand", () => {
+    const utkast = { klageId: "utkast-1", vedtakId: "vedtak-1", opprettet: "2025-01-01T10:00:00" };
+    const sendtKlage = {
+        klageId: "klage-1",
+        vedtakId: "vedtak-1",
+        fiksDigisosId: "soknad-1",
+        timestampSendt: Date.now(),
+    };
+    const renderKlageInfo = (props: Partial<React.ComponentProps<typeof KlageInfo>>) => {
+        server.use(http.get(url, () => HttpResponse.json({ kanSendeKlage: true })));
+        return render(
+            <KlageInfo vedtakId="vedtak-1" vedtaksdato={new Date().toISOString()} kanKlage={true} {...props} />
+        );
+    };
+
+    it("viser klag på vedtaket-knappen når det ikke finnes noen klage", async () => {
+        renderKlageInfo({});
+
+        expect(await screen.findByRole("button", { name: "Klag på vedtaket" })).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Fortsett på klagen din" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: /Se klagen/ })).not.toBeInTheDocument();
+    });
+
+    it("viser fortsett på klagen-knappen når det finnes et utkast", async () => {
+        renderKlageInfo({ utkast });
+
+        expect(await screen.findByRole("link", { name: "Fortsett på klagen din" })).toHaveAttribute(
+            "href",
+            "/klage/opprett/soknad-1/vedtak-1/utkast-1"
+        );
+        expect(screen.queryByRole("button", { name: "Klag på vedtaket" })).not.toBeInTheDocument();
+    });
+
+    it("viser se klagen og ettersend dokumentasjon-knappen når klagen er sendt inn", async () => {
+        renderKlageInfo({ innsendtKlage: sendtKlage });
+
+        expect(await screen.findByRole("link", { name: "Se klagen og ettersend dokumentasjon" })).toHaveAttribute(
+            "href",
+            "/klage/status/soknad-1/klage-1"
+        );
+        expect(screen.queryByRole("button", { name: "Klag på vedtaket" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Fortsett på klagen din" })).not.toBeInTheDocument();
+    });
+
+    it("viser innsendt klage fremfor utkast når begge finnes", async () => {
+        renderKlageInfo({ innsendtKlage: sendtKlage, utkast });
+
+        expect(await screen.findByRole("link", { name: "Se klagen og ettersend dokumentasjon" })).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Fortsett på klagen din" })).not.toBeInTheDocument();
     });
 });

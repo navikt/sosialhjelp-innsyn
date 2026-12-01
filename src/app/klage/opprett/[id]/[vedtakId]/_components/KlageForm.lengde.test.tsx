@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import nb from "../../../../../../../messages/nb.json";
 import nn from "../../../../../../../messages/nn.json";
 import en from "../../../../../../../messages/en.json";
+import { server } from "../../../../../../mocks/server";
+import { getUpdateBegrunnelseMockHandler } from "@generated/klage-controller/klage-controller.msw";
 import KlageForm from "./KlageForm";
 import { NavigationGuardProvider } from "next-navigation-guard";
 import type { ReactElement } from "react";
@@ -80,6 +82,7 @@ describe("KlageForm tekstlengde", () => {
     });
 
     it("godtar 2000 tegn, men viser feil og hindrer videre navigering ved 2001 tegn", async () => {
+        server.use(getUpdateBegrunnelseMockHandler());
         const { unmount } = render(
             <KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />
         );

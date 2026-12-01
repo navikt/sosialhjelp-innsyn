@@ -3,6 +3,125 @@
     "info": { "title": "OpenAPI definition", "version": "v0" },
     "servers": [{ "url": "http://localhost:8080/sosialhjelp/innsyn-api", "description": "Generated server url" }],
     "paths": {
+        "/api/v1/innsyn/{fiksDigisosId}/klage/{vedtakId}/opprett": {
+            "post": {
+                "tags": ["klage-controller"],
+                "operationId": "createDraft",
+                "parameters": [
+                    {
+                        "name": "fiksDigisosId",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    },
+                    {
+                        "name": "vedtakId",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": { "*/*": { "schema": { "$ref": "#/components/schemas/OpprettetKlageDto" } } }
+                    }
+                }
+            }
+        },
+        "/api/v1/innsyn/{fiksDigisosId}/klage/{klageId}/utkast": {
+            "post": {
+                "tags": ["klage-controller"],
+                "operationId": "getDraft",
+                "parameters": [
+                    {
+                        "name": "fiksDigisosId",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    },
+                    {
+                        "name": "klageId",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": { "*/*": { "schema": { "$ref": "#/components/schemas/KlageUtkastDto" } } }
+                    }
+                }
+            }
+        },
+        "/api/v1/innsyn/{fiksDigisosId}/klage/{klageId}/slett": {
+            "post": {
+                "tags": ["klage-controller"],
+                "operationId": "deleteDraft",
+                "parameters": [
+                    {
+                        "name": "fiksDigisosId",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    },
+                    {
+                        "name": "klageId",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    }
+                ],
+                "responses": { "200": { "description": "OK", "content": {} } }
+            }
+        },
+        "/api/v1/innsyn/{fiksDigisosId}/klage/{klageId}/send": {
+            "post": {
+                "tags": ["klage-controller"],
+                "operationId": "sendDraft",
+                "parameters": [
+                    {
+                        "name": "fiksDigisosId",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    },
+                    {
+                        "name": "klageId",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    }
+                ],
+                "responses": { "200": { "description": "OK", "content": {} } }
+            }
+        },
+        "/api/v1/innsyn/{fiksDigisosId}/klage/{klageId}/begrunnelse/oppdater": {
+            "post": {
+                "tags": ["klage-controller"],
+                "operationId": "updateBegrunnelse",
+                "parameters": [
+                    {
+                        "name": "fiksDigisosId",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    },
+                    {
+                        "name": "klageId",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    }
+                ],
+                "requestBody": {
+                    "content": { "application/json": { "schema": { "$ref": "#/components/schemas/KlageInput" } } },
+                    "required": true
+                },
+                "responses": { "200": { "description": "OK", "content": {} } }
+            }
+        },
         "/api/v1/innsyn/{fiksDigisosId}/klage/send": {
             "post": {
                 "tags": ["klage-controller"],
@@ -351,6 +470,33 @@
                 }
             }
         },
+        "/api/v1/innsyn/{fiksDigisosId}/klage/utkast": {
+            "get": {
+                "tags": ["klage-controller"],
+                "operationId": "getDrafts",
+                "parameters": [
+                    {
+                        "name": "fiksDigisosId",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": { "$ref": "#/components/schemas/KlageUtkastRef" }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/innsyn/{fiksDigisosId}/klage/tilgjengelig": {
             "get": {
                 "tags": ["klage-controller"],
@@ -503,6 +649,42 @@
     },
     "components": {
         "schemas": {
+            "OpprettetKlageDto": {
+                "type": "object",
+                "properties": {
+                    "klageId": { "type": "string", "format": "uuid" },
+                    "vedtakId": { "type": "string", "format": "uuid" },
+                    "fiksDigisosId": { "type": "string", "format": "uuid" },
+                    "opprettet": { "type": "string", "format": "date-time" }
+                },
+                "required": ["fiksDigisosId", "klageId", "opprettet", "vedtakId"]
+            },
+            "KlageUtkastDto": {
+                "type": "object",
+                "properties": {
+                    "klageId": { "type": "string", "format": "uuid" },
+                    "vedtakId": { "type": "string", "format": "uuid" },
+                    "begrunnelse": { "type": ["string", "null"] },
+                    "opprettet": { "type": "string", "format": "date-time" },
+                    "opplastedeVedlegg": {
+                        "type": "array",
+                        "items": { "$ref": "#/components/schemas/VedleggResponse" }
+                    }
+                },
+                "required": ["klageId", "opplastedeVedlegg", "opprettet", "vedtakId"]
+            },
+            "VedleggResponse": {
+                "type": "object",
+                "properties": {
+                    "filnavn": { "type": "string" },
+                    "storrelse": { "type": "integer", "format": "int64" },
+                    "url": { "type": "string" },
+                    "type": { "type": "string" },
+                    "tilleggsinfo": { "type": ["string", "null"] },
+                    "datoLagtTil": { "type": "string", "format": "date-time" }
+                },
+                "required": ["datoLagtTil", "filnavn", "storrelse", "type", "url"]
+            },
             "KlageInput": {
                 "type": "object",
                 "properties": {
@@ -660,18 +842,6 @@
                     "vedtakId"
                 ]
             },
-            "VedleggResponse": {
-                "type": "object",
-                "properties": {
-                    "filnavn": { "type": "string" },
-                    "storrelse": { "type": "integer", "format": "int64" },
-                    "url": { "type": "string" },
-                    "type": { "type": "string" },
-                    "tilleggsinfo": { "type": ["string", "null"] },
-                    "datoLagtTil": { "type": "string", "format": "date-time" }
-                },
-                "required": ["datoLagtTil", "filnavn", "storrelse", "type", "url"]
-            },
             "SoknadsStatusResponse": {
                 "type": "object",
                 "properties": {
@@ -809,6 +979,15 @@
                     "timestampSendt": { "type": ["integer", "null"], "format": "int64" }
                 },
                 "required": ["fiksDigisosId", "klageId", "vedtakId"]
+            },
+            "KlageUtkastRef": {
+                "type": "object",
+                "properties": {
+                    "klageId": { "type": "string", "format": "uuid" },
+                    "vedtakId": { "type": "string", "format": "uuid" },
+                    "opprettet": { "type": "string", "format": "date-time" }
+                },
+                "required": ["klageId", "opprettet", "vedtakId"]
             },
             "KlageTilgjengeligDto": {
                 "type": "object",

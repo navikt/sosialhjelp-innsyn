@@ -150,6 +150,8 @@
         },
         "beskrivelse": "If you disagree with the decision, you have the right to appeal. <klageinfo>Read about your appeal rights.</klageinfo>",
         "klageKnapp": "Appeal the decision",
+        "fortsettKlage": "Continue your appeal",
+        "opprettFeilet": "Could not create the appeal. Please try again.",
         "ettersendKnapp": "View your appeal and submit documentation",
         "seKlagen": "View your appeal",
         "klagefristUtlopt": "The appeal deadline has passed. <navKontorLenke>Contact your local Nav office</navKontorLenke> if you missed the deadline but still wish to appeal the decision. <klagerettigheterLenke>Read more about your appeal rights.</klagerettigheterLenke>",
