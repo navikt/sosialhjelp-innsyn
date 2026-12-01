@@ -233,3 +233,34 @@ test.describe("Soknader on landingsside", () => {
         await expect(page.getByRole("heading", { name: "Tidligere søknader", level: 2 })).not.toBeVisible();
     });
 });
+
+test.describe("Heading alignment on landingsside", () => {
+    const viewports = [
+        { name: "mobile (< sm)", width: 375, height: 812 },
+        { name: "tablet (md)", width: 768, height: 1024 },
+        { name: "desktop (>= lg)", width: 1280, height: 800 },
+    ];
+
+    for (const { name, width, height } of viewports) {
+        test(`should align h1 with main content on ${name}`, async ({ page, request, baseURL }) => {
+            const msw = createMswHelper(request, baseURL!);
+            await msw.mockEmptyState();
+
+            await page.setViewportSize({ width, height });
+            await page.goto("/sosialhjelp/innsyn");
+
+            const h1 = page.getByRole("heading", { name: "Økonomisk sosialhjelp", level: 1 });
+            const h2 = page.getByRole("heading", { name: "Snarveier", level: 2 });
+
+            await expect(h1).toBeVisible();
+            await expect(h2).toBeVisible();
+
+            const h1Box = await h1.boundingBox();
+            const h2Box = await h2.boundingBox();
+
+            expect(h1Box).not.toBeNull();
+            expect(h2Box).not.toBeNull();
+            expect(Math.abs(h1Box!.x - h2Box!.x)).toBeLessThanOrEqual(1);
+        });
+    }
+});
