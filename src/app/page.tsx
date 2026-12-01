@@ -15,15 +15,15 @@ const Page = async () => {
         <>
             <ClientBreadcrumbs />
             <VStack gap={{ xs: "space-48", md: "space-80" }}>
-                <Bleed marginInline={{ lg: "space-24" }} asChild>
+                <Bleed marginInline={{ lg: "space-96 space-0" }} asChild>
                     <Stack
-                        gap="space-16"
+                        gap={{ sm: "space-16", lg: "space-32" }}
                         direction={{ sm: "row-reverse", lg: "row" }}
                         justify={{ sm: "space-between", lg: "start" }}
                         wrap={false}
                     >
                         <Show above="sm">
-                            <OkonomiskSosialhjelpIcon className="mr-4" aria-hidden />
+                            <OkonomiskSosialhjelpIcon aria-hidden />
                         </Show>
                         <Heading size="xlarge" level="1">
                             {t("tittel")}
