@@ -4,7 +4,7 @@ import { ArrowRightIcon, FilePdfIcon } from "@navikt/aksel-icons";
 import { Button, HStack, InlineMessage, Label, Provider, Textarea, VStack } from "@navikt/ds-react";
 import { en, nb, nn } from "@navikt/ds-react/locales";
 import { useLocale, useTranslations } from "next-intl";
-import { useFormContext } from "react-hook-form";
+import { useController, useFormContext } from "react-hook-form";
 
 import { FormValues } from "../KlageForm";
 import DigisosLinkCard from "@components/statusCard/DigisosLinkCard";
@@ -49,10 +49,11 @@ const StegBegrunnelse = ({
 }: Props) => {
     const t = useTranslations("KlageForm");
     const locale = useLocale();
+    const { control } = useFormContext<FormValues>();
     const {
-        register,
-        formState: { errors },
-    } = useFormContext<FormValues>();
+        field,
+        fieldState: { error },
+    } = useController({ control, name: "background" });
     const beskjed = vedleggHarFeil
         ? "vedleggHarFeil"
         : !alleVedleggLastetOpp
@@ -94,10 +95,9 @@ const StegBegrunnelse = ({
                     maxLength={MAX_LEN_BACKGROUND}
                     label={t("bakgrunn.label")}
                     description={t("bakgrunn.beskrivelse")}
-                    error={
-                        errors.background?.message && t(errors.background.message, { maksLengde: MAX_LEN_BACKGROUND })
-                    }
-                    {...register("background")}
+                    error={error?.message && t(error.message, { maksLengde: MAX_LEN_BACKGROUND })}
+                    {...field}
+                    value={field.value ?? ""}
                 />
             </Provider>
             <FileSelectNew

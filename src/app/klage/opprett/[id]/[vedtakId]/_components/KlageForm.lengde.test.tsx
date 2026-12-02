@@ -64,6 +64,21 @@ describe("KlageForm tekstlengde", () => {
         expect(screen.getByText(excess)).toBeInTheDocument();
     });
 
+    it("viser riktig antall tegn etter å ha gått tilbake fra oppsummeringen", async () => {
+        render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
+
+        const label = "Hvorfor er du uenig i vedtaket?";
+        fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: "Min begrunnelse" } });
+        fireEvent.click(screen.getByRole("button", { name: "Se oppsummering" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Tilbake" }));
+
+        expect(screen.getByRole("textbox", { name: label })).toHaveValue("Min begrunnelse");
+        expect(screen.getByText("1985 tegn igjen")).toBeInTheDocument();
+
+        fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: "Ny tekst" } });
+        expect(screen.getByText("1992 tegn igjen")).toBeInTheDocument();
+    });
+
     it("godtar 2000 tegn, men viser feil og hindrer videre navigering ved 2001 tegn", async () => {
         const { unmount } = render(
             <KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />
