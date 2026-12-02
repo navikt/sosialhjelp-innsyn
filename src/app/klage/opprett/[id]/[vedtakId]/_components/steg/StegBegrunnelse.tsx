@@ -70,6 +70,7 @@ const StegBegrunnelse = ({
                         dataColor="accent"
                         cardIcon="external-link"
                         href={vedtaksbrev.url}
+                        openInNewTab
                         icon={<FilePdfIcon title={t("pdf")} />}
                         description={t("mottatt", { dato: parseISO(vedtaksDato) })}
                     >

@@ -518,7 +518,7 @@
             "charsTooMany": "{chars} tegn for mye"
         },
         "vedtaketDuKlagerPa": "Vedtaket du klager på",
-        "vedtaksBrev": "Last ned vedtaksbrev",
+        "vedtaksBrev": "Åpne vedtaksbrev",
         "mottatt": "Mottatt {dato, date, ::dMMMMy}",
         "pdf": "PDF-fil",
         "gaVidereKnapp": "Se oppsummering",
