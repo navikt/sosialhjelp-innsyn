@@ -108,7 +108,6 @@ const StegBegrunnelse = ({
                 filesLabel={t("filOpplasting.vedlegg", { count: docState.uploads?.length ?? 0 })}
                 label={t("filOpplasting.label")}
                 description={t("filOpplasting.beskrivelse")}
-                headingLevel="2"
             />
             <VStack gap="space-24">
                 <HStack gap="space-16">

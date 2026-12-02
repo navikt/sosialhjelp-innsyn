@@ -33,7 +33,6 @@ interface Props {
     onUploadsAdded: (uploads: UploadState[]) => void;
     onUploadRemoved: (correlationId: string) => void;
     variant?: "normal" | "warning";
-    headingLevel?: "2" | "3";
 }
 
 const FileSelectNew = ({
@@ -49,7 +48,6 @@ const FileSelectNew = ({
     onUploadsAdded,
     onUploadRemoved,
     isPending,
-    headingLevel,
 }: Props) => {
     const t = useTranslations("Opplastingsboks");
     const statusId = useId();
@@ -150,7 +148,6 @@ const FileSelectNew = ({
                         description={description}
                         tag={tag}
                         variant={variant === "warning" ? "warning" : "default"}
-                        headingLevel={headingLevel}
                         buttonText={t("lastOppFiler")}
                         onSelect={(files) => {
                             if (!isPending) {
