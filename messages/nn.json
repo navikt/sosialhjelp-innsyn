@@ -505,7 +505,7 @@
             "charsTooMany": "{chars} teikn for mykje"
         },
         "vedtaketDuKlagerPa": "Vedtaket du klagar på",
-        "vedtaksBrev": "Last ned vedtaksbrev",
+        "vedtaksBrev": "Opne vedtaksbrev",
         "mottatt": "Motteken {dato, date, ::dMMMMy}",
         "pdf": "PDF-fil",
         "gaVidereKnapp": "Sjå oppsummering",

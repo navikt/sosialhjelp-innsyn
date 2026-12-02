@@ -506,7 +506,7 @@
             "charsTooMany": "{chars} over the character limit"
         },
         "vedtaketDuKlagerPa": "The decision you are appealing",
-        "vedtaksBrev": "Download decision letter",
+        "vedtaksBrev": "Open decision letter",
         "mottatt": "Received {dato, date, ::dMMMMy}",
         "pdf": "PDF file",
         "gaVidereKnapp": "View summary",
