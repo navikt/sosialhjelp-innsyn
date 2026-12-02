@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Alert, BodyLong, Heading, HStack, VStack } from "@navikt/ds-react";
+import { Alert, BodyLong, BodyShort, HStack, VStack } from "@navikt/ds-react";
 import { ReactNode, useRef } from "react";
 import { useParams } from "next/navigation";
 import { Metadata } from "@components/filopplasting/types";
@@ -73,9 +73,9 @@ const OpplastingsboksTus = ({ metadata, label, description, tag, completed, uplo
                 <VStack gap="space-16">
                     {isMobile && tag && <HStack>{tag}</HStack>}
                     <HStack align="center" justify="space-between">
-                        <Heading size="small" level="3" lang="no">
+                        <BodyShort weight="semibold" lang="no">
                             {label ?? t("tittel")}
-                        </Heading>
+                        </BodyShort>
                         {!isMobile && tag}
                     </HStack>
                     <BodyLong lang="no">{description ?? t("beskrivelse")}</BodyLong>

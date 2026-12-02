@@ -1,4 +1,4 @@
-import { Alert, BodyLong, Button, FileObject, FileUpload, Heading, VStack } from "@navikt/ds-react";
+import { Alert, BodyLong, Button, FileObject, FileUpload, Label, VStack } from "@navikt/ds-react";
 import { ReactNode, useId } from "react";
 import { allowedFileTypes } from "@components/filopplasting/consts";
 import { UploadIcon } from "@navikt/aksel-icons";
@@ -16,7 +16,6 @@ interface FileSelectUploadProps {
     currentCount: number;
     accept?: string;
     variant?: "default" | "warning";
-    headingLevel?: "2" | "3";
     // Leses før «Velg filer» i knappens navn.
     srMessage?: string | null;
 }
@@ -33,7 +32,6 @@ export const FileSelectUpload = ({
     currentCount,
     accept = allowedFileTypes,
     variant = "default",
-    headingLevel = "3",
     srMessage,
 }: FileSelectUploadProps) => {
     const isMobile = useIsMobile();
@@ -45,9 +43,16 @@ export const FileSelectUpload = ({
 
     const labelContent =
         typeof label === "string" ? (
-            <Heading size="small" level={headingLevel} lang="no" data-color={dataColor}>
-                {label}
-            </Heading>
+            isMobile ? (
+                <Label htmlFor={buttonId} lang="no" data-color={dataColor}>
+                    {label}
+                </Label>
+            ) : (
+                // FileUpload.Dropzone rendrer allerede en <label> rundt label-propen.
+                <Label as="span" lang="no" data-color={dataColor}>
+                    {label}
+                </Label>
+            )
         ) : (
             label
         );
