@@ -33,7 +33,7 @@ vi.mock("@generated/klage-controller/klage-controller", async () => {
     const { useMutation } = await import("@tanstack/react-query");
     return {
         useSendDraft: () => useMutation({ mutationFn: mocks.send }),
-        updateBegrunnelse: mocks.updateBegrunnelse,
+        useUpdateBegrunnelse: () => useMutation({ mutationFn: mocks.updateBegrunnelse }),
         getDraft: async () => ({ begrunnelse: "Begrunnelse", vedtakId: "vedtak-1" }),
         deleteDraft: vi.fn(),
         getHentKlagerQueryKey: () => [],
@@ -68,10 +68,12 @@ describe("KlageForm opplasting", () => {
 
         await waitFor(() => expect(mocks.updateBegrunnelse).toHaveBeenCalledTimes(1), { timeout: 3000 });
         expect(mocks.updateBegrunnelse).toHaveBeenCalledWith(
-            "soknad-1",
-            "klage-1",
-            { klageId: "klage-1", vedtakId: "vedtak-1", tekst: "Begrunnelse" },
-            undefined
+            {
+                fiksDigisosId: "soknad-1",
+                klageId: "klage-1",
+                data: { klageId: "klage-1", vedtakId: "vedtak-1", tekst: "Begrunnelse" },
+            },
+            expect.anything()
         );
     });
 
@@ -82,7 +84,7 @@ describe("KlageForm opplasting", () => {
         await userEvent.type(screen.getByRole("textbox", { name: "Hvorfor er du uenig i vedtaket?" }), "Begrunnelse");
         await userEvent.click(screen.getByRole("button", { name: "Se oppsummering" }));
 
-        await waitFor(() => expect(mocks.updateBegrunnelse).toHaveBeenCalled());
+        expect(await screen.findByText(/Vi klarte ikke å lagre klagen din/)).toBeInTheDocument();
         expect(screen.queryByText("Oppsummering av klagen")).not.toBeInTheDocument();
     });
 

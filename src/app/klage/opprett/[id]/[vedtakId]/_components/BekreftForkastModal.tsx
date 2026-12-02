@@ -1,6 +1,6 @@
 import React, { useId } from "react";
 import { TrashIcon } from "@navikt/aksel-icons";
-import { Dialog, Button } from "@navikt/ds-react";
+import { Dialog, Button, InlineMessage } from "@navikt/ds-react";
 import { useTranslations } from "next-intl";
 
 interface BekreftForkastModalProps {
@@ -8,9 +8,16 @@ interface BekreftForkastModalProps {
     onClose: () => void;
     forkastKlage: () => void;
     isLoading?: boolean;
+    isError?: boolean;
 }
 
-const BekreftForkastModal: React.FC<BekreftForkastModalProps> = ({ open, onClose, forkastKlage, isLoading }) => {
+const BekreftForkastModal: React.FC<BekreftForkastModalProps> = ({
+    open,
+    onClose,
+    forkastKlage,
+    isLoading,
+    isError,
+}) => {
     const t = useTranslations("ForkastKlageModal");
     const beskrivelseId = useId();
     return (
@@ -30,6 +37,11 @@ const BekreftForkastModal: React.FC<BekreftForkastModalProps> = ({ open, onClose
                 </Dialog.Header>
                 <Dialog.Body>
                     <Dialog.Description id={beskrivelseId}>{t("beskrivelse")}</Dialog.Description>
+                    {isError && (
+                        <InlineMessage status="error" role="alert" className="mt-4">
+                            {t("sletterFeilet")}
+                        </InlineMessage>
+                    )}{" "}
                 </Dialog.Body>
                 <Dialog.Footer>
                     <Button

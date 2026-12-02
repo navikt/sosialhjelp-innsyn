@@ -1,7 +1,7 @@
 "use client";
 
 import { FormProvider, SubmitHandler, useForm, useWatch } from "react-hook-form";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import z from "zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -94,9 +94,6 @@ const KlageForm = ({
         flush: flushBegrunnelse,
         avbryt: avbrytLagring,
     } = useBegrunnelseAutosave({ fiksDigisosId, klageId, vedtakId, initialTekst: initialBegrunnelse });
-    useEffect(() => {
-        lagreBegrunnelse(background);
-    }, [background, lagreBegrunnelse]);
 
     const sendDraftMutation = useSendDraft();
     const fetchError = sendDraftMutation.error instanceof FetchError ? sendDraftMutation.error : undefined;
@@ -171,7 +168,7 @@ const KlageForm = ({
             await deleteDraft(fiksDigisosId, klageId);
         },
         onError: (error) => logger.warn(`Sletting av klageutkast feilet ved forkasting av klage: ${error}`),
-        onSettled: async () => {
+        onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: getGetDraftsQueryKey(fiksDigisosId) });
             navigerTilSoknad();
         },
@@ -195,7 +192,9 @@ const KlageForm = ({
                             removeUpload={removeUpload}
                             onGaVidere={onGaVidere}
                             onForkastKlage={forkastKlageButtonEvent}
+                            onBegrunnelseChange={lagreBegrunnelse}
                             harInnhold={harInnhold}
+                            lagringFeilet={lagringFeilet}
                             alleVedleggLastetOpp={alleVedleggLastetOpp}
                             vedleggHarFeil={vedleggHarFeil}
                         />
@@ -224,6 +223,7 @@ const KlageForm = ({
                 onClose={() => setVisBekreftForkastModal(false)}
                 forkastKlage={forkastKlage}
                 isLoading={forkastMutation.isPending}
+                isError={forkastMutation.isError}
             />
         </>
     );

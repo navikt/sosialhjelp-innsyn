@@ -60,6 +60,18 @@ test("keeps complaint text when changing language", async ({ page, request, base
         navEnhetNavn: "NAV Oslo",
     };
     await msw.mockEndpoint("/api/v1/innsyn/test-id-1/sak/vedtak-1", mockSakData);
+    await msw.mockEndpoint(
+        "/api/v1/innsyn/test-id-1/klage/klage-1/utkast",
+        {
+            klageId: "klage-1",
+            vedtakId: "vedtak-1",
+            opprettet: "2025-11-21T10:00:00Z",
+            begrunnelse: "",
+            opplastedeVedlegg: [],
+        },
+        "post"
+    );
+    await msw.mockEndpoint("/api/v1/innsyn/test-id-1/klage/klage-1/begrunnelse/oppdater", {}, "post");
     await page.context().addCookies([
         {
             name: "decorator-language",
@@ -68,7 +80,7 @@ test("keeps complaint text when changing language", async ({ page, request, base
         },
     ]);
 
-    await page.goto("/sosialhjelp/innsyn/klage/opprett/test-id-1/vedtak-1");
+    await page.goto("/sosialhjelp/innsyn/klage/opprett/test-id-1/vedtak-1/klage-1");
     const textarea = page.getByRole("textbox", { name: "Hvorfor er du uenig i vedtaket?" });
     await textarea.fill("Jeg er uenig i vedtaket.");
     await page.context().addCookies([
@@ -89,7 +101,7 @@ test("keeps complaint text when changing language", async ({ page, request, base
         );
     });
 
-    await expect(page).toHaveURL(/\/klage\/opprett\/test-id-1\/vedtak-1$/);
+    await expect(page).toHaveURL(/\/klage\/opprett\/test-id-1\/vedtak-1\/klage-1$/);
     await expect(page.getByRole("textbox", { name: "Why do you disagree with the decision?" })).toHaveValue(
         "Jeg er uenig i vedtaket."
     );

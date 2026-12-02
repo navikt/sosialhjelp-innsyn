@@ -537,6 +537,7 @@
             "tittel": "Klagefristen har gått ut",
             "beskrivelse": "Den ordinære klagefristen på 4 uker har utløpt. <navKontorLenke>Kontakt Nav-kontoret ditt</navKontorLenke> dersom du av god grunn ikke rakk å klage innen fristen, men fortsatt ønsker å klage på vedtaket. <klagerettigheterLenke>Les om dine klagerettigheter.</klagerettigheterLenke>"
         },
+        "lagringFeilet": "Vi klarte ikke å lagre klagen din. Prøv igjen senere eller ta kontakt med ditt Nav-kontor.",
         "sendingFeilet": "Sending av klage feilet. Prøv igjen senere eller ta kontakt med ditt Nav-kontor.",
         "oppsummering": {
             "guide": "Se over at alt er riktig før du sender inn klagen. Hvis du vil endre begrunnelsen din eller legge til mer dokumentasjon, kan du gå tilbake til forrige side.",
@@ -553,7 +554,8 @@
         "overskrift": "Er du sikker på at du vil avbryte?",
         "beskrivelse": "Når du avbryter vil klagen din og alt av innhold bli slettet. Dette inkluderer begrunnelsen du har skrevet og vedlegg du har lastet opp.",
         "bekreft": "Ja, avbryt og slett klagen",
-        "behold": "Behold klagen"
+        "behold": "Behold klagen",
+        "sletterFeilet": "Vi klarte ikke å slette klagen. Prøv igjen senere."
     },
     "Breadcrumbs": {
         "MinSide": "Min side",
