@@ -33,7 +33,7 @@ const Page = async ({
                     { title: tCrumbs("klage") },
                 ]}
             />
-            <VStack gap="space-80" className="mt-20">
+            <VStack gap={{ xs: "space-48", md: "space-80" }}>
                 <VStack gap="space-16" align="start">
                     <Heading size="xlarge" level="1">
                         {t("tittel")}
