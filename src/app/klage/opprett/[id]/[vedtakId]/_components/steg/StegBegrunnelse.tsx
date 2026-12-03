@@ -94,7 +94,7 @@ const StegBegrunnelse = ({
                     resize
                     maxLength={MAX_LEN_BACKGROUND}
                     label={t("bakgrunn.label")}
-                    description={t("bakgrunn.beskrivelse")}
+                    description={t("bakgrunn.beskrivelse", { maksLengde: MAX_LEN_BACKGROUND })}
                     error={error?.message && t(error.message, { maksLengde: MAX_LEN_BACKGROUND })}
                     {...field}
                     value={field.value ?? ""}
