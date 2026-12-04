@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { endpoint, response, statusCode } = body;
+    const { endpoint, response, statusCode, method } = body;
 
     if (endpoint === "reset") {
         logger.info("[MSW] Resetting all mock handlers");
@@ -28,7 +28,8 @@ export async function POST(request: NextRequest) {
     logger.info(`[MSW] Mocking: ${cleanPath} with status ${status}`);
 
     // Add handler using e2eServer.use() - this should take precedence over default handlers
-    const runtimeHandler = http.get(pattern, async () => {
+    const handlerFactory = method === "post" ? http.post : http.get;
+    const runtimeHandler = handlerFactory(pattern, async () => {
         return HttpResponse.json(response, { status });
     });
 

@@ -6,7 +6,10 @@ import ExpandableList from "@components/showmore/ExpandableList";
 import SakBlokk from "./SakBlokk";
 import VedtakPanel from "./VedtakPanel";
 
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: "soknad-1" }) }));
+vi.mock("next/navigation", () => ({
+    useParams: () => ({ id: "soknad-1" }),
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
 vi.mock("@featuretoggles/context", () => ({ useFlag: () => ({ enabled: false }) }));
 
 const vedtak = [

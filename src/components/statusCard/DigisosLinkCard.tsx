@@ -10,7 +10,9 @@ import useIsMobile from "@utils/useIsMobile";
 import cx from "classnames";
 
 export interface Props {
-    href: string;
+    href?: string;
+    onClick?: () => void;
+    loading?: boolean;
     description?: ReactNode;
     icon?: JSX.Element;
     cardIcon?: "download" | "expand" | "external-link";
@@ -45,6 +47,8 @@ const Icon = ({ icon }: IconProps) => (
 const DigisosLinkCard = (
     {
         href,
+        onClick,
+        loading,
         children,
         description,
         icon,
@@ -76,16 +80,30 @@ const DigisosLinkCard = (
             {icon && <Icon icon={icon} />}
             <LinkCardTitle className="flex items-center justify-between">
                 <LinkCardAnchor asChild>
-                    <Link
-                        href={href}
-                        ref={ref}
-                        className={cx("min-w-0 flex-1 break-normal whitespace-normal", className)}
-                        {...dataAttrs}
-                        {...(openInNewTab ? { rel: "noopener noreferrer", target: "_blank" } : {})}
-                        {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
-                    >
-                        {children}
-                    </Link>
+                    {href === undefined ? (
+                        <button
+                            type="button"
+                            onClick={onClick}
+                            disabled={loading}
+                            className={cx("min-w-0 flex-1 break-normal whitespace-normal text-left", className)}
+                            {...dataAttrs}
+                            {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
+                        >
+                            {children}
+                        </button>
+                    ) : (
+                        <Link
+                            href={href}
+                            ref={ref}
+                            onClick={onClick}
+                            className={cx("min-w-0 flex-1 break-normal whitespace-normal", className)}
+                            {...dataAttrs}
+                            {...(openInNewTab ? { rel: "noopener noreferrer", target: "_blank" } : {})}
+                            {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
+                        >
+                            {children}
+                        </Link>
+                    )}
                 </LinkCardAnchor>
                 <HoyreIkon ikon={cardIcon} />
             </LinkCardTitle>

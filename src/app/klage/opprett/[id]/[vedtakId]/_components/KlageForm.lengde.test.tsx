@@ -1,11 +1,18 @@
 import { fireEvent, render as renderWithProviders, screen, waitFor } from "@test/test-utils";
 import type { useDocumentState } from "@components/filopplasting/api/useDocumentState";
 import { NextIntlClientProvider } from "next-intl";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
 
 import nb from "../../../../../../../messages/nb.json";
 import nn from "../../../../../../../messages/nn.json";
 import en from "../../../../../../../messages/en.json";
+import { server } from "../../../../../../mocks/server";
+import {
+    getGetDraftMockHandler,
+    getGetDraftResponseMock,
+    getUpdateBegrunnelseMockHandler,
+} from "@generated/klage-controller/klage-controller.msw";
 import KlageForm from "./KlageForm";
 import { NavigationGuardProvider } from "next-navigation-guard";
 import type { ReactElement } from "react";
@@ -28,6 +35,37 @@ vi.mock("@components/filopplasting/api/useDocumentState", () => ({
 vi.mock("@components/filopplasting/FileSelectNew", () => ({ default: () => null }));
 
 describe("KlageForm tekstlengde", () => {
+    beforeEach(() => {
+        server.use(getUpdateBegrunnelseMockHandler(), getGetDraftMockHandler());
+    });
+
+    it("oppdaterer skjemaverdien og tegntelleren og lagrer automatisk ved skriving", async () => {
+        const user = userEvent.setup();
+        const saved = vi.fn();
+        server.use(
+            getUpdateBegrunnelseMockHandler(async ({ request }: { request: Request }) => {
+                saved(await request.json());
+            })
+        );
+        render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
+
+        const next = screen.getByRole("button", { name: "Se oppsummering" });
+        expect(next).toBeDisabled();
+
+        await user.type(screen.getByRole("textbox"), "Jeg er uenig");
+
+        expect(screen.getByRole("textbox")).toHaveValue("Jeg er uenig");
+        expect(next).toBeEnabled();
+        expect(screen.getByText("1988 tegn igjen")).toBeVisible();
+        await waitFor(() =>
+            expect(saved).toHaveBeenCalledWith({
+                klageId: "klage-1",
+                vedtakId: "vedtak-1",
+                tekst: "Jeg er uenig",
+            })
+        );
+    });
+
     it.each([
         {
             locale: "nb",
@@ -53,30 +91,58 @@ describe("KlageForm tekstlengde", () => {
     ])("viser gjenværende tegn på $locale", ({ locale, messages, label, remaining, excess }) => {
         render(
             <NextIntlClientProvider locale={locale} messages={messages} timeZone="Europe/Oslo">
-                <KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />
+                <KlageForm
+                    fiksDigisosId="soknad-1"
+                    vedtakId="vedtak-1"
+                    klageId="klage-1"
+                    vedtakMottatt="2025-01-01"
+                    initialBegrunnelse={"a".repeat(200)}
+                />
             </NextIntlClientProvider>
         );
 
         const textarea = screen.getByRole("textbox", { name: label });
-        fireEvent.change(textarea, { target: { value: "a".repeat(200) } });
         expect(screen.getByText(remaining)).toBeInTheDocument();
         fireEvent.change(textarea, { target: { value: "a".repeat(2001) } });
         expect(screen.getByText(excess)).toBeInTheDocument();
     });
 
     it("viser riktig antall tegn etter å ha gått tilbake fra oppsummeringen", async () => {
+        const saved = vi.fn();
+        server.use(
+            getUpdateBegrunnelseMockHandler(async ({ request }: { request: Request }) => {
+                saved(await request.json());
+            }),
+            getGetDraftMockHandler(() => {
+                expect(saved).toHaveBeenLastCalledWith({
+                    klageId: "klage-1",
+                    vedtakId: "vedtak-1",
+                    tekst: "Min begrunnelse",
+                });
+                return getGetDraftResponseMock({ begrunnelse: "Min begrunnelse" });
+            })
+        );
         render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
 
         const label = "Hvorfor er du uenig i vedtaket?";
         fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: "Min begrunnelse" } });
         fireEvent.click(screen.getByRole("button", { name: "Se oppsummering" }));
-        fireEvent.click(await screen.findByRole("button", { name: "Tilbake" }));
+        const back = await screen.findByRole("button", { name: "Tilbake" });
+        expect(await screen.findByText("Min begrunnelse")).toBeVisible();
+        fireEvent.click(back);
 
         expect(screen.getByRole("textbox", { name: label })).toHaveValue("Min begrunnelse");
         expect(screen.getByText("1985 tegn igjen")).toBeInTheDocument();
 
         fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: "Ny tekst" } });
         expect(screen.getByText("1992 tegn igjen")).toBeInTheDocument();
+        await waitFor(() =>
+            expect(saved).toHaveBeenLastCalledWith({
+                klageId: "klage-1",
+                vedtakId: "vedtak-1",
+                tekst: "Ny tekst",
+            })
+        );
     });
 
     it("godtar 2000 tegn, men viser feil og hindrer videre navigering ved 2001 tegn", async () => {

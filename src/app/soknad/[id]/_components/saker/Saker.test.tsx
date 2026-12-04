@@ -5,13 +5,18 @@ import Saker from "./Saker";
 
 const mockSaker = vi.hoisted(() => ({ current: [] as Array<Record<string, unknown>> }));
 
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: "soknad-1" }) }));
+vi.mock("next/navigation", () => ({
+    useParams: () => ({ id: "soknad-1" }),
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
 vi.mock("@generated/saks-status-controller/saks-status-controller", () => ({
     useHentSaksStatuserSuspense: () => ({ data: mockSaker.current }),
 }));
 vi.mock("@generated/klage-controller/klage-controller", () => ({
     useHentKlager: () => ({ data: undefined }),
     useKanSendeKlage: () => ({ data: undefined }),
+    useGetDrafts: () => ({ data: undefined }),
+    useCreateDraft: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
 }));
 
 const vedtak = {

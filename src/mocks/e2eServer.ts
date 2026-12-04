@@ -66,6 +66,17 @@ const getE2eServer = (): SetupServer => {
             // Klage eligibility
             http.get("*/api/v1/innsyn/*/klage/tilgjengelig", async () => HttpResponse.json({ kanSendeKlage: true })),
 
+            http.get("*/api/v1/innsyn/*/klage/utkast", async () => HttpResponse.json([])),
+            http.post("*/api/v1/innsyn/*/klage/*/utkast", async ({ params }) =>
+                HttpResponse.json({
+                    klageId: params[1],
+                    vedtakId: "vedtak-1",
+                    opprettet: "2025-11-21T10:00:00Z",
+                    begrunnelse: "",
+                    opplastedeVedlegg: [],
+                })
+            ),
+
             // HarSoknaderMedInnsyn endpoint
             http.get("*/api/v1/innsyn/harSoknaderMedInnsyn", async () => {
                 logger.warn(

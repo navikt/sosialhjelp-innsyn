@@ -7,7 +7,7 @@ import type { ReactElement } from "react";
 
 import { queryClient, screen, waitFor, render as renderWithProviders } from "@test/test-utils";
 import { getHentKlagerQueryKey } from "@generated/klage-controller/klage-controller";
-import { getSendKlageMockHandler } from "@generated/klage-controller/klage-controller.msw";
+import { getDeleteDraftMockHandler, getSendDraftMockHandler } from "@generated/klage-controller/klage-controller.msw";
 import { getHentHendelserBetaQueryKey } from "@generated/hendelse-controller/hendelse-controller";
 import { server } from "../../../../../../mocks/server";
 
@@ -94,7 +94,7 @@ describe("KlageForm innsending", () => {
     });
 
     it("invalidates complaints and history for the application after successful submission", async () => {
-        server.use(getSendKlageMockHandler());
+        server.use(getSendDraftMockHandler());
 
         await submitComplaint();
 
@@ -106,7 +106,7 @@ describe("KlageForm innsending", () => {
 
     it("does not invalidate queries or navigate when submission fails", async () => {
         server.use(
-            http.post("*/api/v1/innsyn/soknad-1/klage/send", () =>
+            http.post("*/api/v1/innsyn/soknad-1/klage/klage-1/send", () =>
                 HttpResponse.json({ error: "Sending feilet" }, { status: 500 })
             )
         );
@@ -121,7 +121,7 @@ describe("KlageForm innsending", () => {
 
     it("shows the unavailable warning when the decision becomes ineligible", async () => {
         server.use(
-            http.post("*/api/v1/innsyn/soknad-1/klage/send", () =>
+            http.post("*/api/v1/innsyn/soknad-1/klage/klage-1/send", () =>
                 HttpResponse.json({ type: "klage_ikke_tilgjengelig" }, { status: 403 })
             )
         );
@@ -132,6 +132,10 @@ describe("KlageForm innsending", () => {
 });
 
 describe("KlageForm forkast", () => {
+    beforeEach(() => {
+        server.use(getDeleteDraftMockHandler());
+    });
+
     it("keeps the complaint when the confirmation is dismissed", async () => {
         const user = userEvent.setup();
         renderForm();
@@ -184,12 +188,48 @@ describe("KlageForm forkast", () => {
         await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
     });
 
+    it("deletes the draft in the backend before navigating", async () => {
+        let slettet = false;
+        server.use(
+            http.post("*/api/v1/innsyn/soknad-1/klage/klage-1/slett", () => {
+                slettet = true;
+                return new HttpResponse(null, { status: 200 });
+            })
+        );
+        renderForm();
+        await userEvent.click(screen.getByText("forkast"));
+        await userEvent.click(await screen.findByRole("button", { name: "Ja, avbryt og slett klagen" }));
+
+        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
+        expect(slettet).toBe(true);
+    });
+
+    it("keeps the dialog open and shows an error when deleting the draft fails, and allows retry", async () => {
+        server.use(
+            http.post("*/api/v1/innsyn/soknad-1/klage/klage-1/slett", () => new HttpResponse(null, { status: 500 }))
+        );
+        renderForm();
+        await userEvent.click(screen.getByText("forkast"));
+        await userEvent.click(await screen.findByRole("button", { name: "Ja, avbryt og slett klagen" }));
+
+        expect(await screen.findByText(/Vi klarte ikke å slette klagen/)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Ja, avbryt og slett klagen" })).toBeInTheDocument();
+        expect(mocks.replace).not.toHaveBeenCalled();
+
+        server.use(
+            http.post("*/api/v1/innsyn/soknad-1/klage/klage-1/slett", () => new HttpResponse(null, { status: 200 }))
+        );
+        await userEvent.click(screen.getByRole("button", { name: "Ja, avbryt og slett klagen" }));
+
+        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
+    });
+
     it("navigates without deleting when there are no uploads", async () => {
         mocks.docState = { submissionId: "submission-9", uploads: [] };
         renderForm();
         await userEvent.click(screen.getByText("forkast"));
 
-        expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1");
+        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
         expect(mocks.deleteSubmission).not.toHaveBeenCalled();
     });
 });

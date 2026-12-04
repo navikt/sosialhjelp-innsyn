@@ -1,17 +1,38 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@test/test-utils";
+import { server } from "../../../../../../../mocks/server";
+import { getGetDraftMockHandler } from "@generated/klage-controller/klage-controller.msw";
 import StegOppsummering from "./StegOppsummering";
 
 const baseProps = {
     isLoading: false,
     isError: false,
     onTilbake: vi.fn(),
-    formValues: { background: "Begrunnelse" },
+    fiksDigisosId: "soknad-1",
+    klageId: "klage-1",
     uploads: [],
     otherInfo: { vedtakMottatt: "2025-01-01" },
 };
 
+const mockUtkast = (begrunnelse: string | undefined) =>
+    server.use(
+        getGetDraftMockHandler({
+            klageId: "klage-1",
+            opplastedeVedlegg: [],
+            vedtakId: "vedtak-1",
+            opprettet: "2025-01-01T00:00:00Z",
+            begrunnelse,
+        })
+    );
+
 describe("StegOppsummering", () => {
+    beforeEach(() => mockUtkast("Begrunnelse"));
+
+    it("viser begrunnelsen hentet fra backend", async () => {
+        render(<StegOppsummering {...baseProps} />);
+        expect(await screen.findByText("Begrunnelse")).toBeInTheDocument();
+    });
+
     it("viser ingen varsler som standard", () => {
         render(<StegOppsummering {...baseProps} />);
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -27,14 +48,16 @@ describe("StegOppsummering", () => {
         expect(screen.getByRole("alert")).toHaveTextContent(/Klage er ikke tilgjengelig/);
     });
 
-    it("viser empty state når begrunnelse ikke er satt", () => {
-        render(<StegOppsummering {...baseProps} formValues={{ background: "" }} />);
-        expect(screen.getByText(/Ingen begrunnelse oppgitt/)).toBeInTheDocument();
+    it("viser empty state når begrunnelse ikke er satt", async () => {
+        mockUtkast("");
+        render(<StegOppsummering {...baseProps} />);
+        expect(await screen.findByText(/Ingen begrunnelse oppgitt/)).toBeInTheDocument();
     });
 
-    it("viser empty state når begrunnelse ikke er satt med null", () => {
-        render(<StegOppsummering {...baseProps} formValues={{ background: null }} />);
-        expect(screen.getByText(/Ingen begrunnelse oppgitt/)).toBeInTheDocument();
+    it("viser empty state når begrunnelse mangler", async () => {
+        mockUtkast(undefined);
+        render(<StegOppsummering {...baseProps} />);
+        expect(await screen.findByText(/Ingen begrunnelse oppgitt/)).toBeInTheDocument();
     });
 
     it("viser empty state når uploads er tom liste", () => {

@@ -29,9 +29,9 @@ export class MswHelper {
     /**
      * Set a mock response for a specific endpoint
      */
-    async mockEndpoint(endpoint: string, response: unknown) {
+    async mockEndpoint(endpoint: string, response: unknown, method?: "get" | "post") {
         await this.request.post(`${this.baseURL}/api/test/msw`, {
-            data: { endpoint, response },
+            data: { endpoint, response, method },
         });
     }
 

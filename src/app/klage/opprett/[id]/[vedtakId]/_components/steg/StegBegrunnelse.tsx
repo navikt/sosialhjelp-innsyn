@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRightIcon, FilePdfIcon } from "@navikt/aksel-icons";
-import { Button, HStack, InlineMessage, Label, Provider, Textarea, VStack } from "@navikt/ds-react";
+import { Button, HStack, InlineMessage, Label, LocalAlert, Provider, Textarea, VStack } from "@navikt/ds-react";
 import { en, nb, nn } from "@navikt/ds-react/locales";
 import { useLocale, useTranslations } from "next-intl";
 import { useController, useFormContext } from "react-hook-form";
@@ -25,7 +25,9 @@ interface Props {
     removeUpload: (correlationId: string) => void;
     onGaVidere: () => void;
     onForkastKlage: () => void;
+    onBegrunnelseChange: (tekst: string) => void;
     harInnhold: boolean;
+    lagringFeilet: boolean;
     alleVedleggLastetOpp: boolean;
     vedleggHarFeil: boolean;
     vedtaksDato: string;
@@ -37,6 +39,7 @@ const StegBegrunnelse = ({
     vedtakId,
     klageId,
     harInnhold,
+    lagringFeilet,
     alleVedleggLastetOpp,
     vedleggHarFeil,
     vedtaksbrev,
@@ -45,6 +48,7 @@ const StegBegrunnelse = ({
     removeUpload,
     onGaVidere,
     onForkastKlage,
+    onBegrunnelseChange,
     vedtaksDato,
 }: Props) => {
     const t = useTranslations("KlageForm");
@@ -98,6 +102,10 @@ const StegBegrunnelse = ({
                     error={error?.message && t(error.message, { maksLengde: MAX_LEN_BACKGROUND })}
                     {...field}
                     value={field.value ?? ""}
+                    onChange={(event) => {
+                        field.onChange(event);
+                        onBegrunnelseChange(event.target.value);
+                    }}
                 />
             </Provider>
             <FileSelectNew
@@ -135,6 +143,13 @@ const StegBegrunnelse = ({
                     >
                         {t(beskjed)}
                     </InlineMessage>
+                )}
+                {lagringFeilet && (
+                    <LocalAlert status="error">
+                        <LocalAlert.Header>
+                            <LocalAlert.Title as="h2">{t("lagringFeilet")}</LocalAlert.Title>
+                        </LocalAlert.Header>
+                    </LocalAlert>
                 )}
             </VStack>
         </VStack>

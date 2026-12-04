@@ -12,6 +12,7 @@ const render = (ui: ReactElement) => renderWithProviders(<NavigationGuardProvide
 const mocks = vi.hoisted(() => ({
     onUpdate: undefined as ((state: Partial<DocumentState>) => void) | undefined,
     send: vi.fn(),
+    updateBegrunnelse: vi.fn(),
     push: vi.fn(),
 }));
 
@@ -31,8 +32,12 @@ vi.mock("@components/filopplasting/FileSelectNew", () => ({ default: () => null 
 vi.mock("@generated/klage-controller/klage-controller", async () => {
     const { useMutation } = await import("@tanstack/react-query");
     return {
-        useSendKlage: () => useMutation({ mutationFn: mocks.send }),
+        useSendDraft: () => useMutation({ mutationFn: mocks.send }),
+        useUpdateBegrunnelse: () => useMutation({ mutationFn: mocks.updateBegrunnelse }),
+        getDraft: async () => ({ begrunnelse: "Begrunnelse", vedtakId: "vedtak-1" }),
+        deleteDraft: vi.fn(),
         getHentKlagerQueryKey: () => [],
+        getGetDraftsQueryKey: () => [],
     };
 });
 
@@ -47,38 +52,43 @@ const updateUploads = (state: Partial<DocumentState>) => {
     act(() => mocks.onUpdate?.({ submissionId: "submission-1", ...state }));
 };
 
-const beforeUnloadPrevented = () => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-};
-
 describe("KlageForm opplasting", () => {
     beforeEach(() => {
         mocks.onUpdate = undefined;
         mocks.send.mockReset();
+        mocks.updateBegrunnelse.mockReset();
+        mocks.updateBegrunnelse.mockResolvedValue(undefined);
         mocks.push.mockReset();
     });
 
-    it("advarer ved tekst og slutter å advare når teksten fjernes", () => {
-        render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
-        const textbox = screen.getByRole("textbox", { name: "Hvorfor er du uenig i vedtaket?" });
-
-        expect(beforeUnloadPrevented()).toBe(false);
-        fireEvent.change(textbox, { target: { value: "Begrunnelse" } });
-        expect(beforeUnloadPrevented()).toBe(true);
-        fireEvent.change(textbox, { target: { value: "" } });
-        expect(beforeUnloadPrevented()).toBe(false);
-    });
-
-    it("advarer ved opplastet vedlegg uten tekst", () => {
+    it("lagrer begrunnelsen i backend etter en pause i skrivingen, ikke per tegn", async () => {
         render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
 
-        updateUploads({ uploads: [{ ...upload, status: "COMPLETE", filId: "fil-1" }] });
-        expect(beforeUnloadPrevented()).toBe(true);
+        await userEvent.type(screen.getByRole("textbox", { name: "Hvorfor er du uenig i vedtaket?" }), "Begrunnelse");
+
+        await waitFor(() => expect(mocks.updateBegrunnelse).toHaveBeenCalledTimes(1), { timeout: 3000 });
+        expect(mocks.updateBegrunnelse).toHaveBeenCalledWith(
+            {
+                fiksDigisosId: "soknad-1",
+                klageId: "klage-1",
+                data: { klageId: "klage-1", vedtakId: "vedtak-1", tekst: "Begrunnelse" },
+            },
+            expect.anything()
+        );
     });
 
-    it("slutter å advare etter vellykket innsending", async () => {
+    it("viser lagringsfeil og blir på steg 1 når lagring feiler før oppsummering", async () => {
+        mocks.updateBegrunnelse.mockRejectedValue(new Error("nede"));
+        render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
+
+        await userEvent.type(screen.getByRole("textbox", { name: "Hvorfor er du uenig i vedtaket?" }), "Begrunnelse");
+        await userEvent.click(screen.getByRole("button", { name: "Se oppsummering" }));
+
+        expect(await screen.findByText(/Vi klarte ikke å lagre klagen din/)).toBeInTheDocument();
+        expect(screen.queryByText("Oppsummering av klagen")).not.toBeInTheDocument();
+    });
+
+    it("sender utkastet og navigerer til kvittering", async () => {
         mocks.send.mockResolvedValue(undefined);
         render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
 
@@ -87,7 +97,6 @@ describe("KlageForm opplasting", () => {
         await userEvent.click(await screen.findByRole("button", { name: "Send inn" }));
 
         await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/klage/kvittering/soknad-1/klage-1"));
-        await waitFor(() => expect(beforeUnloadPrevented()).toBe(false));
     });
 
     it("venter på at alle vedlegg er fullført før brukeren kan gå videre", async () => {
@@ -155,7 +164,6 @@ describe("KlageForm opplasting", () => {
         await userEvent.click(await screen.findByRole("button", { name: "Send inn" }));
 
         expect(await screen.findByText("Klagefristen har gått ut")).toBeInTheDocument();
-        expect(beforeUnloadPrevented()).toBe(true);
         expect(screen.getByText(/Den ordinære klagefristen på 4 uker har utløpt/)).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Kontakt Nav-kontoret ditt" })).toHaveAttribute(
             "href",

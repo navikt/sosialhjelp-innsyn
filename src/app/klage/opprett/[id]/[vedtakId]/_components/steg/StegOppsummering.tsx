@@ -5,17 +5,19 @@ import { BodyShort, Button, FormSummary, GuidePanel, HStack, Link, LocalAlert, V
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { parseISO } from "date-fns";
 import { UploadState } from "@components/filopplasting/api/useDocumentState";
-import { FormValues } from "../KlageForm";
+import { useQuery } from "@tanstack/react-query";
+import { getDraft } from "@generated/klage-controller/klage-controller";
 import useIsMobile from "@utils/useIsMobile";
 import { browserEnv } from "@config/env";
 
 interface Props {
+    fiksDigisosId: string;
+    klageId: string;
     isLoading: boolean;
     isError: boolean;
     ikkeTilgjengelig?: boolean;
     klagefristUtlopt?: boolean;
     onTilbake: () => void;
-    formValues: FormValues;
     uploads: UploadState[];
     otherInfo: OtherInfo;
 }
@@ -27,15 +29,23 @@ interface OtherInfo {
 }
 
 const StegOppsummering = ({
+    fiksDigisosId,
+    klageId,
     isLoading,
     isError,
     ikkeTilgjengelig = false,
     klagefristUtlopt = false,
     onTilbake,
-    formValues,
     uploads,
     otherInfo,
 }: Props) => {
+    const draft = useQuery({
+        queryKey: ["klageUtkastOppsummering", fiksDigisosId, klageId],
+        queryFn: () => getDraft(fiksDigisosId, klageId),
+        staleTime: 0,
+        gcTime: 0,
+        refetchOnMount: "always",
+    });
     const t = useTranslations("KlageForm");
     const locale = useLocale();
     const localeSuffix = locale === "nb" ? "" : `/${locale}`;
@@ -55,9 +65,9 @@ const StegOppsummering = ({
                     <FormSummary.Answer>
                         <FormSummary.Label>{t("oppsummering.begrunnelse")}</FormSummary.Label>
                         <FormSummary.Value className="whitespace-pre-wrap">
-                            {formValues.background?.trim().length ? (
-                                formValues.background
-                            ) : (
+                            {draft.data?.begrunnelse?.trim().length ? (
+                                draft.data.begrunnelse
+                            ) : draft.isPending ? null : (
                                 <BodyShort as="span" textColor="subtle">
                                     {t("ingenBegrunnelse")}
                                 </BodyShort>
@@ -128,6 +138,7 @@ const StegOppsummering = ({
                     </Button>
                     <Button
                         loading={isLoading}
+                        disabled={!draft.isSuccess}
                         type="submit"
                         className="mb-4"
                         icon={<PaperplaneIcon aria-hidden />}
@@ -164,7 +175,7 @@ const StegOppsummering = ({
                         </LocalAlert.Content>
                     </LocalAlert>
                 )}
-                {isError && (
+                {(isError || draft.isError) && (
                     <LocalAlert status="error">
                         <LocalAlert.Header>
                             <LocalAlert.Title as="h2">{t("sendingFeilet")}</LocalAlert.Title>

@@ -150,6 +150,8 @@
         },
         "beskrivelse": "If you disagree with the decision, you have the right to appeal. <klageinfo>Read about your appeal rights.</klageinfo>",
         "klageKnapp": "Appeal the decision",
+        "fortsettKlage": "Continue your appeal",
+        "opprettFeilet": "Could not create the appeal. Please try again.",
         "ettersendKnapp": "View your appeal and submit documentation",
         "seKlagen": "View your appeal",
         "klagefristUtlopt": "The appeal deadline has passed. <navKontorLenke>Contact your local Nav office</navKontorLenke> if you missed the deadline but still wish to appeal the decision. <klagerettigheterLenke>Read more about your appeal rights.</klagerettigheterLenke>",
@@ -523,6 +525,7 @@
             "tittel": "The deadline for complaints has passed",
             "beskrivelse": "The ordinary 4-week appeal deadline has passed. <navKontorLenke>Contact your local Nav office</navKontorLenke> if you had a good reason for missing the deadline but still wish to appeal the decision. <klagerettigheterLenke>Read about your appeal rights.</klagerettigheterLenke>"
         },
+        "lagringFeilet": "We could not save your complaint. Please try again later or contact your local NAV office.",
         "sendingFeilet": "Failed to send the complaint. Please try again later or contact your local NAV office.",
         "oppsummering": {
             "guide": "Check that everything is correct before submitting your appeal. If you want to change your explanation or add more documentation, you can go back to the previous page.",
@@ -539,7 +542,8 @@
         "overskrift": "Are you sure you want to cancel?",
         "beskrivelse": "If you cancel, your complaint and all its content will be deleted. This includes the explanation you have written and any attachments you have uploaded.",
         "bekreft": "Yes, cancel and delete the complaint",
-        "behold": "Keep the complaint"
+        "behold": "Keep the complaint",
+        "sletterFeilet": "We could not delete the complaint. Please try again later."
     },
     "Breadcrumbs": {
         "MinSide": "My page",

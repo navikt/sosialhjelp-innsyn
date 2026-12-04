@@ -12,19 +12,15 @@ const mocks = vi.hoisted(() => {
         }),
         tilgjengelig: vi.fn(),
         hentKlage: vi.fn(),
+        getDrafts: vi.fn(),
+        getDraft: vi.fn(),
         AuthenticatedFetchError,
     };
 });
 
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("../../../_utils/isKlageTilgjengelig", () => ({ isKlageTilgjengelig: mocks.tilgjengelig }));
-vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key }));
-vi.mock("@components/breadcrumbs/ClientBreadcrumbs", () => ({ default: () => null }));
-vi.mock("./_components/KlageForm", () => ({ default: () => null }));
-vi.mock("@generated/ssr/sak-controller/sak-controller", () => ({
-    hentSakForVedtak: vi.fn().mockResolvedValue({}),
-}));
-vi.mock("@generated/ssr", () => ({ hentKlageForVedtak: mocks.hentKlage }));
+vi.mock("@generated/ssr", () => ({ hentKlageForVedtak: mocks.hentKlage, getDrafts: mocks.getDrafts }));
 vi.mock("@api/ssr/authenticatedFetch", () => ({ AuthenticatedFetchError: mocks.AuthenticatedFetchError }));
 vi.mock("@navikt/next-logger", () => ({ logger: { error: vi.fn() } }));
 
@@ -42,18 +38,23 @@ describe("klage opprett page", () => {
         expect(mocks.redirect).toHaveBeenCalledWith("/soknad/soknad-1");
     });
 
-    it("renders when klage is available and none exists", async () => {
+    it("redirects to the draft when one exists for the vedtak", async () => {
         mocks.tilgjengelig.mockResolvedValue(true);
         mocks.hentKlage.mockRejectedValue(new mocks.AuthenticatedFetchError(404));
-        await Page({ params });
-        expect(mocks.redirect).not.toHaveBeenCalled();
+        mocks.getDrafts.mockResolvedValue([
+            { klageId: "annet", vedtakId: "vedtak-2" },
+            { klageId: "utkast-1", vedtakId: "vedtak-1" },
+        ]);
+        await expect(Page({ params })).rejects.toThrow("NEXT_REDIRECT");
+        expect(mocks.redirect).toHaveBeenCalledWith("/klage/opprett/soknad-1/vedtak-1/utkast-1");
     });
 
-    it("does not redirects to the soknad when fetching klage fails", async () => {
+    it("redirects to the soknad when no draft exists", async () => {
         mocks.tilgjengelig.mockResolvedValue(true);
-        mocks.hentKlage.mockRejectedValue(new mocks.AuthenticatedFetchError(500));
-        await Page({ params });
-        expect(mocks.redirect).not.toHaveBeenCalled();
+        mocks.hentKlage.mockRejectedValue(new mocks.AuthenticatedFetchError(404));
+        mocks.getDrafts.mockResolvedValue([]);
+        await expect(Page({ params })).rejects.toThrow("NEXT_REDIRECT");
+        expect(mocks.redirect).toHaveBeenCalledWith("/soknad/soknad-1");
     });
 
     it("redirects to the existing klage when one exists", async () => {
