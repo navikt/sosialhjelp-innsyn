@@ -102,7 +102,10 @@ const StegBegrunnelse = ({
                     error={error?.message && t(error.message, { maksLengde: MAX_LEN_BACKGROUND })}
                     {...field}
                     value={field.value ?? ""}
-                    {...register("background", { onChange: (e) => onBegrunnelseChange(e.target.value) })}
+                    onChange={(event) => {
+                        field.onChange(event);
+                        onBegrunnelseChange(event.target.value);
+                    }}
                 />
             </Provider>
             <FileSelectNew
