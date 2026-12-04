@@ -13,7 +13,8 @@
                         "in": "path",
                         "required": true,
                         "schema": { "type": "string", "format": "uuid" }
-                    }
+                    },
+                    { "name": "locale", "in": "query", "required": false, "schema": { "type": "string" } }
                 ],
                 "requestBody": {
                     "content": { "application/json": { "schema": { "$ref": "#/components/schemas/KlageInput" } } },

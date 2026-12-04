@@ -20,7 +20,7 @@ import StegOppsummering from "./steg/StegOppsummering";
 import { useDocumentState } from "@components/filopplasting/api/useDocumentState";
 import { deleteSubmission } from "@components/filopplasting/api/deleteSubmission";
 import { useNavigationGuard } from "next-navigation-guard";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 export type FormValues = {
     background: string | null;
@@ -43,6 +43,7 @@ interface Props {
 const KlageForm = ({ fiksDigisosId, vedtakId, klageId, vedtaksbrev, navKontor, soknadSendt, vedtakMottatt }: Props) => {
     const queryClient = useQueryClient();
     const router = useRouter();
+    const locale = useLocale();
     const t = useTranslations("KlageForm");
     const [visBekreftForkastModal, setVisBekreftForkastModal] = useState(false);
     const [aktivtSteg, setAktivtSteg] = useState(1);
@@ -94,6 +95,7 @@ const KlageForm = ({ fiksDigisosId, vedtakId, klageId, vedtaksbrev, navKontor, s
                 await sendKlageMutation.mutateAsync({
                     fiksDigisosId: fiksDigisosId,
                     data: { klageId: activeKlageId, vedtakId, tekst: formValues.background ?? "" },
+                    params: { locale: locale },
                 });
 
                 await Promise.all([
