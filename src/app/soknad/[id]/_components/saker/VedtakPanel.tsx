@@ -39,7 +39,6 @@ const VedtakPanel = ({ vedtak, innsendtKlage }: Props) => {
                         }
                         analyticsEvent="knapp klikket"
                         analyticsData={{ tekst: "Åpner vedtak" }}
-                        className={"wrap-break-word"}
                     >
                         {t("vedtaksBrev")}
                         {vedtak.dato && (
@@ -47,12 +46,7 @@ const VedtakPanel = ({ vedtak, innsendtKlage }: Props) => {
                         )}
                     </DigisosLinkCard>
                     {visKommendeUtbetalingerLenke && (
-                        <DigisosLinkCard
-                            href="/utbetaling"
-                            icon={<BankNoteIcon aria-hidden />}
-                            dataColor="accent"
-                            className={"wrap-break-word"}
-                        >
+                        <DigisosLinkCard href="/utbetaling" icon={<BankNoteIcon aria-hidden />} dataColor="accent">
                             {t("kommendeUtbetaling")}
                         </DigisosLinkCard>
                     )}

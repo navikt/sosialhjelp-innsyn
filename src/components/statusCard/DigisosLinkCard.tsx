@@ -74,12 +74,12 @@ const DigisosLinkCard = (
     return (
         <LinkCard arrow={!cardIcon} size={size} data-color={dataColor}>
             {icon && <Icon icon={icon} />}
-            <LinkCardTitle className="flex items-center justify-between">
+            <LinkCardTitle className="flex items-center justify-between hyphens-none">
                 <LinkCardAnchor asChild>
                     <Link
                         href={href}
                         ref={ref}
-                        className={cx("min-w-0 flex-1 break-normal whitespace-normal", className)}
+                        className={cx("min-w-0 flex-1 wrap-break-word text-balance whitespace-normal", className)}
                         {...dataAttrs}
                         {...(openInNewTab ? { rel: "noopener noreferrer", target: "_blank" } : {})}
                         {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
