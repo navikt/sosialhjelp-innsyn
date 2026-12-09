@@ -25,7 +25,6 @@ interface Props {
     removeUpload: (correlationId: string) => void;
     onGaVidere: () => void;
     onForkastKlage: () => void;
-    onBegrunnelseChange: (tekst: string) => void;
     harInnhold: boolean;
     lagringFeilet: boolean;
     alleVedleggLastetOpp: boolean;
@@ -48,7 +47,6 @@ const StegBegrunnelse = ({
     removeUpload,
     onGaVidere,
     onForkastKlage,
-    onBegrunnelseChange,
     vedtaksDato,
 }: Props) => {
     const t = useTranslations("KlageForm");
@@ -102,10 +100,6 @@ const StegBegrunnelse = ({
                     error={error?.message && t(error.message, { maksLengde: MAX_LEN_BACKGROUND })}
                     {...field}
                     value={field.value ?? ""}
-                    onChange={(event) => {
-                        field.onChange(event);
-                        onBegrunnelseChange(event.target.value);
-                    }}
                 />
             </Provider>
             <FileSelectNew

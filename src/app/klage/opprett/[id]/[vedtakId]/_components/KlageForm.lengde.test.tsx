@@ -60,12 +60,14 @@ describe("KlageForm tekstlengde", () => {
         expect(screen.getByRole("textbox")).toHaveValue("Jeg er uenig");
         expect(next).toBeEnabled();
         expect(screen.getByText("1988 tegn igjen")).toBeVisible();
-        await waitFor(() =>
-            expect(saved).toHaveBeenCalledWith({
-                klageId: "klage-1",
-                vedtakId: "vedtak-1",
-                tekst: "Jeg er uenig",
-            })
+        await waitFor(
+            () =>
+                expect(saved).toHaveBeenCalledWith({
+                    klageId: "klage-1",
+                    vedtakId: "vedtak-1",
+                    tekst: "Jeg er uenig",
+                }),
+            { timeout: 3000 }
         );
     });
 
@@ -139,12 +141,14 @@ describe("KlageForm tekstlengde", () => {
 
         fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: "Ny tekst" } });
         expect(screen.getByText("1992 tegn igjen")).toBeInTheDocument();
-        await waitFor(() =>
-            expect(saved).toHaveBeenLastCalledWith({
-                klageId: "klage-1",
-                vedtakId: "vedtak-1",
-                tekst: "Ny tekst",
-            })
+        await waitFor(
+            () =>
+                expect(saved).toHaveBeenLastCalledWith({
+                    klageId: "klage-1",
+                    vedtakId: "vedtak-1",
+                    tekst: "Ny tekst",
+                }),
+            { timeout: 3000 }
         );
     });
 

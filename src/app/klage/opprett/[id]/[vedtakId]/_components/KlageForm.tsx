@@ -1,25 +1,20 @@
 "use client";
 
 import { FormProvider, SubmitHandler, useForm, useWatch } from "react-hook-form";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import z from "zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import { logger } from "@navikt/next-logger";
 import { FilUrl } from "@generated/model";
-import { deleteDraft, getHentKlagerQueryKey, useSendDraft } from "@generated/klage-controller/klage-controller";
-import { getHentHendelserBetaQueryKey } from "@generated/hendelse-controller/hendelse-controller";
-import { FetchError } from "../../../../../../custom-fetch";
 
 import { MAX_LEN_BACKGROUND } from "../_consts/consts";
 import { useBegrunnelseAutosave } from "../_hooks/useBegrunnelseAutosave";
+import { useForkastKlage } from "../_hooks/useForkastKlage";
+import { useSendDraftMutation } from "../_hooks/useSendDraftMutation";
 
 import BekreftForkastModal from "./BekreftForkastModal";
 import StegBegrunnelse from "./steg/StegBegrunnelse";
 import StegOppsummering from "./steg/StegOppsummering";
 import { useDocumentState } from "@components/filopplasting/api/useDocumentState";
-import { deleteSubmission } from "@components/filopplasting/api/deleteSubmission";
 
 export type FormValues = {
     background: string | null;
@@ -50,12 +45,7 @@ const KlageForm = ({
     soknadSendt,
     vedtakMottatt,
 }: Props) => {
-    const queryClient = useQueryClient();
-    const router = useRouter();
-    const [visBekreftForkastModal, setVisBekreftForkastModal] = useState(false);
     const [aktivtSteg, setAktivtSteg] = useState(1);
-    const [lagringFeilet, setLagringFeilet] = useState(false);
-    const [isSending, startSending] = useTransition();
 
     const contextId = klageId;
     const {
@@ -85,89 +75,46 @@ const KlageForm = ({
     const harInnhold = Boolean(background?.trim()) || (!!validUploads && validUploads.length > 0);
 
     const {
-        onChange: lagreBegrunnelse,
         flush: flushBegrunnelse,
         avbryt: avbrytLagring,
-    } = useBegrunnelseAutosave({ fiksDigisosId, klageId, vedtakId, initialTekst: initialBegrunnelse });
+        scope: lagringScope,
+        lagringFeilet,
+    } = useBegrunnelseAutosave({
+        fiksDigisosId,
+        klageId,
+        vedtakId,
+        initialTekst: initialBegrunnelse,
+        tekst: background ?? "",
+    });
 
-    const sendDraftMutation = useSendDraft();
-    const fetchError = sendDraftMutation.error instanceof FetchError ? sendDraftMutation.error : undefined;
-    const apiError = (fetchError?.responseBody as { type?: string } | undefined)?.type;
-    const ikkeTilgjengelig = fetchError?.status === 403 && apiError === "klage_ikke_tilgjengelig";
-    const klagefristUtlopt = fetchError?.status === 400 && apiError === "klagefrist_utlopt";
+    const {
+        send,
+        isPending: isSending,
+        isError: sendingFeilet,
+        ikkeTilgjengelig,
+        klagefristUtlopt,
+    } = useSendDraftMutation({ fiksDigisosId, klageId, flushBegrunnelse });
+
+    const {
+        visBekreftModal,
+        lukkBekreftModal,
+        onForkastKlage,
+        forkastKlage,
+        isPending: forkasting,
+        isError: forkastingFeilet,
+    } = useForkastKlage({ fiksDigisosId, klageId, docState, harInnhold, avbrytLagring, lagringScope });
 
     const onGaVidere = handleSubmit(async () => {
         if (!harInnhold || !vedleggKlare) return;
-        try {
-            await flushBegrunnelse();
-            setLagringFeilet(false);
+        if (await flushBegrunnelse()) {
             setAktivtSteg(2);
-        } catch (error) {
-            logger.error(`Lagring av klageutkast feilet før oppsummering ${error}, FiksDigisosId: ${fiksDigisosId}`);
-            setLagringFeilet(true);
         }
     });
 
     const onSubmit: SubmitHandler<FormValues> = () => {
         if (aktivtSteg !== 2 || !harInnhold || !vedleggKlare) return;
-        startSending(async () => {
-            try {
-                await flushBegrunnelse();
-                setLagringFeilet(false);
-            } catch (error) {
-                logger.error(`Lagring av klageutkast feilet før sending ${error}, FiksDigisosId: ${fiksDigisosId}`);
-                setLagringFeilet(true);
-                return;
-            }
-            try {
-                await sendDraftMutation.mutateAsync({ fiksDigisosId, klageId });
-
-                await Promise.all([
-                    queryClient.invalidateQueries({ queryKey: getHentKlagerQueryKey(fiksDigisosId) }),
-                    queryClient.invalidateQueries({ queryKey: getHentHendelserBetaQueryKey(fiksDigisosId) }),
-                ]);
-                startSending(() => router.push(`/klage/kvittering/${fiksDigisosId}/${klageId}`));
-            } catch (error) {
-                logger.error(`Opprett klage feilet ved sending til api ${error}, FiksDigisosId: ${fiksDigisosId}`);
-            }
-        });
+        send();
     };
-
-    const forkastKlageButtonEvent = () => {
-        if (harInnhold) {
-            setVisBekreftForkastModal(true);
-        } else {
-            forkastKlage();
-        }
-    };
-
-    const navigerTilSoknad = () => {
-        setVisBekreftForkastModal(false);
-        router.replace(`/soknad/${fiksDigisosId}`);
-    };
-
-    const forkastMutation = useMutation({
-        mutationFn: async () => {
-            avbrytLagring();
-            const harOpplastinger = !!docState.uploads && docState.uploads.length > 0;
-            if (harOpplastinger && docState.submissionId) {
-                try {
-                    await deleteSubmission(docState.submissionId);
-                } catch (error) {
-                    logger.warn(`Sletting av opplastinger feilet ved forkasting av klage: ${error}`);
-                }
-            } else if (harOpplastinger) {
-                logger.warn("Forkaster klage med opplastinger uten submissionId, overlater opprydding til cleanup");
-            }
-            await deleteDraft(fiksDigisosId, klageId);
-        },
-        onError: (error) => logger.warn(`Sletting av klageutkast feilet ved forkasting av klage: ${error}`),
-        onSuccess: async () => {
-            navigerTilSoknad();
-        },
-    });
-
-    const forkastKlage = () => forkastMutation.mutate();
 
     return (
         <>
@@ -184,8 +131,7 @@ const KlageForm = ({
                             addUploads={addUploads}
                             removeUpload={removeUpload}
                             onGaVidere={onGaVidere}
-                            onForkastKlage={forkastKlageButtonEvent}
-                            onBegrunnelseChange={lagreBegrunnelse}
+                            onForkastKlage={onForkastKlage}
                             harInnhold={harInnhold}
                             lagringFeilet={lagringFeilet}
                             alleVedleggLastetOpp={alleVedleggLastetOpp}
@@ -198,10 +144,8 @@ const KlageForm = ({
                             fiksDigisosId={fiksDigisosId}
                             vedtakId={vedtakId}
                             klageId={klageId}
-                            isLoading={sendDraftMutation.isPending || isSending}
-                            isError={
-                                lagringFeilet || (sendDraftMutation.isError && !ikkeTilgjengelig && !klagefristUtlopt)
-                            }
+                            isLoading={isSending}
+                            isError={lagringFeilet || sendingFeilet}
                             ikkeTilgjengelig={ikkeTilgjengelig}
                             klagefristUtlopt={klagefristUtlopt}
                             onTilbake={() => setAktivtSteg(1)}
@@ -213,11 +157,11 @@ const KlageForm = ({
             </FormProvider>
 
             <BekreftForkastModal
-                open={visBekreftForkastModal}
-                onClose={() => setVisBekreftForkastModal(false)}
+                open={visBekreftModal}
+                onClose={lukkBekreftModal}
                 forkastKlage={forkastKlage}
-                isLoading={forkastMutation.isPending}
-                isError={forkastMutation.isError}
+                isLoading={forkasting}
+                isError={forkastingFeilet}
             />
         </>
     );
