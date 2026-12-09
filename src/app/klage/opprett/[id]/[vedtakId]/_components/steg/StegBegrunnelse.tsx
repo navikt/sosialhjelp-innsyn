@@ -1,7 +1,17 @@
 "use client";
 
-import { ArrowRightIcon, FilePdfIcon } from "@navikt/aksel-icons";
-import { Button, HStack, InlineMessage, Label, LocalAlert, Provider, Textarea, VStack } from "@navikt/ds-react";
+import { ArrowRightIcon, FilePdfIcon, TrashIcon } from "@navikt/aksel-icons";
+import {
+    BodyShort,
+    Button,
+    HStack,
+    InlineMessage,
+    Label,
+    LocalAlert,
+    Provider,
+    Textarea,
+    VStack,
+} from "@navikt/ds-react";
 import { en, nb, nn } from "@navikt/ds-react/locales";
 import { useLocale, useTranslations } from "next-intl";
 import { useController, useFormContext } from "react-hook-form";
@@ -9,7 +19,7 @@ import { useController, useFormContext } from "react-hook-form";
 import { FormValues } from "../KlageForm";
 import DigisosLinkCard from "@components/statusCard/DigisosLinkCard";
 import { FilUrl } from "@generated/model";
-import { parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
 import FileSelectNew from "@components/filopplasting/FileSelectNew";
 import { DocumentState, UploadState } from "@components/filopplasting/api/useDocumentState";
 import { MAX_LEN_BACKGROUND } from "../../_consts/consts";
@@ -25,6 +35,11 @@ interface Props {
     removeUpload: (correlationId: string) => void;
     onGaVidere: () => void;
     onForkastKlage: () => void;
+    onAvbryt: () => void;
+    avbryter: boolean;
+    vedleggLaster: boolean;
+    kanSlette: boolean;
+    sistLagret: Date | null;
     harInnhold: boolean;
     lagringFeilet: boolean;
     alleVedleggLastetOpp: boolean;
@@ -47,6 +62,11 @@ const StegBegrunnelse = ({
     removeUpload,
     onGaVidere,
     onForkastKlage,
+    onAvbryt,
+    avbryter,
+    vedleggLaster,
+    kanSlette,
+    sistLagret,
     vedtaksDato,
 }: Props) => {
     const t = useTranslations("KlageForm");
@@ -99,6 +119,7 @@ const StegBegrunnelse = ({
                     description={t("bakgrunn.beskrivelse", { maksLengde: MAX_LEN_BACKGROUND })}
                     error={error?.message && t(error.message, { maksLengde: MAX_LEN_BACKGROUND })}
                     {...field}
+                    disabled={avbryter}
                     value={field.value ?? ""}
                 />
             </Provider>
@@ -111,24 +132,9 @@ const StegBegrunnelse = ({
                 filesLabel={t("filOpplasting.vedlegg", { count: docState.uploads?.length ?? 0 })}
                 label={t("filOpplasting.label")}
                 description={t("filOpplasting.beskrivelse")}
+                isPending={avbryter}
             />
-            <VStack gap="space-24">
-                <HStack gap="space-16">
-                    <Button onClick={onForkastKlage} type="button" className="mb-4" variant="secondary">
-                        {t("forkastKlageKnapp")}
-                    </Button>
-                    <Button
-                        type="button"
-                        onClick={onGaVidere}
-                        className="mb-4"
-                        disabled={!harInnhold || !alleVedleggLastetOpp || vedleggHarFeil}
-                        aria-describedby={beskjed ? "klage-kan-ikke-ga-videre" : undefined}
-                        icon={<ArrowRightIcon aria-hidden />}
-                        iconPosition="right"
-                    >
-                        {t("gaVidereKnapp")}
-                    </Button>
-                </HStack>
+            <VStack gap="space-16" align="start">
                 {beskjed && (
                     <InlineMessage
                         id="klage-kan-ikke-ga-videre"
@@ -138,6 +144,42 @@ const StegBegrunnelse = ({
                         {t(beskjed)}
                     </InlineMessage>
                 )}
+                {harInnhold && sistLagret && (
+                    <BodyShort size="small" textColor="subtle">
+                        {t("sistLagret", { dato: format(sistLagret, "dd.MM.yyyy"), tid: format(sistLagret, "HH:mm") })}
+                    </BodyShort>
+                )}
+                <HStack gap="space-16">
+                    <Button
+                        onClick={onAvbryt}
+                        type="button"
+                        variant="secondary"
+                        loading={avbryter}
+                        disabled={vedleggLaster}
+                    >
+                        {t("forkastKlageKnapp")}
+                    </Button>
+                    <Button
+                        type="button"
+                        onClick={onGaVidere}
+                        disabled={avbryter || !harInnhold || !alleVedleggLastetOpp || vedleggHarFeil}
+                        aria-describedby={beskjed ? "klage-kan-ikke-ga-videre" : undefined}
+                        icon={<ArrowRightIcon aria-hidden />}
+                        iconPosition="right"
+                    >
+                        {t("gaVidereKnapp")}
+                    </Button>
+                </HStack>
+                <Button
+                    type="button"
+                    variant="tertiary"
+                    data-color="danger"
+                    icon={<TrashIcon aria-hidden />}
+                    disabled={avbryter || vedleggLaster || !kanSlette}
+                    onClick={onForkastKlage}
+                >
+                    {t("slettKlageKnapp")}
+                </Button>
                 {lagringFeilet && (
                     <LocalAlert status="error">
                         <LocalAlert.Header>

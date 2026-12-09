@@ -93,7 +93,12 @@
                     "content": { "application/json": { "schema": { "$ref": "#/components/schemas/KlageInput" } } },
                     "required": true
                 },
-                "responses": { "200": { "description": "OK", "content": {} } }
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": { "*/*": { "schema": { "type": "string", "format": "date-time" } } }
+                    }
+                }
             }
         },
         "/api/v1/innsyn/{fiksDigisosId}/klage/send": {
@@ -631,12 +636,13 @@
                     "vedtakId": { "type": "string", "format": "uuid" },
                     "begrunnelse": { "type": ["string", "null"] },
                     "opprettet": { "type": "string", "format": "date-time" },
+                    "sistOppdatert": { "type": "string", "format": "date-time" },
                     "opplastedeVedlegg": {
                         "type": "array",
                         "items": { "$ref": "#/components/schemas/VedleggResponse" }
                     }
                 },
-                "required": ["klageId", "opplastedeVedlegg", "opprettet", "vedtakId"]
+                "required": ["klageId", "opplastedeVedlegg", "opprettet", "sistOppdatert", "vedtakId"]
             },
             "VedleggResponse": {
                 "type": "object",

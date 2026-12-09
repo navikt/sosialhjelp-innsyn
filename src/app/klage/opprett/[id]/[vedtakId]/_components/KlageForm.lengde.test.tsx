@@ -48,6 +48,7 @@ describe("KlageForm tekstlengde", () => {
         server.use(
             getUpdateBegrunnelseMockHandler(async ({ request }: { request: Request }) => {
                 saved(await request.json());
+                return "2025-01-02T10:15:00Z";
             })
         );
         render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
@@ -117,6 +118,7 @@ describe("KlageForm tekstlengde", () => {
         server.use(
             getUpdateBegrunnelseMockHandler(async ({ request }: { request: Request }) => {
                 saved(await request.json());
+                return "2025-01-02T10:15:00Z";
             }),
             getGetOrCreateDraftMockHandler(() => {
                 expect(saved).toHaveBeenLastCalledWith({

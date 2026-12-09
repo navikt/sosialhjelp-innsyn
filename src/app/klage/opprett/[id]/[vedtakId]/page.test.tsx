@@ -33,6 +33,7 @@ describe("klage opprett page", () => {
             klageId: "fetched-klage-id",
             vedtakId: "vedtak-1",
             begrunnelse: "Lagret tekst",
+            sistOppdatert: "2025-01-02T10:00:00Z",
         });
     });
 
@@ -55,6 +56,7 @@ describe("klage opprett page", () => {
         expect(mocks.getOrCreateDraft).toHaveBeenCalledWith("soknad-1", "vedtak-1");
         expect(JSON.stringify(element)).toContain('"klageId":"fetched-klage-id"');
         expect(JSON.stringify(element)).toContain('"initialBegrunnelse":"Lagret tekst"');
+        expect(JSON.stringify(element)).toContain('"initialSistLagret":"2025-01-02T10:00:00Z"');
     });
 
     it("does not create a draft if checking for an existing appeal fails", async () => {

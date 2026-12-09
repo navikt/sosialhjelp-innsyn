@@ -6,6 +6,7 @@ import { FetchError } from "../../../../../../custom-fetch";
 import KlageForm from "./KlageForm";
 import { NavigationGuardProvider } from "next-navigation-guard";
 import type { ReactElement } from "react";
+import { format } from "date-fns";
 
 const render = (ui: ReactElement) => renderWithProviders(<NavigationGuardProvider>{ui}</NavigationGuardProvider>);
 
@@ -14,11 +15,12 @@ const mocks = vi.hoisted(() => ({
     send: vi.fn(),
     updateBegrunnelse: vi.fn(),
     push: vi.fn(),
+    replace: vi.fn(),
     fileSelectProps: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
-    useRouter: () => ({ replace: vi.fn(), push: mocks.push }),
+    useRouter: () => ({ replace: mocks.replace, push: mocks.push }),
     useParams: () => ({ id: "soknad-1" }),
 }));
 vi.mock("@navikt/next-logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
@@ -52,6 +54,7 @@ const upload: UploadState = {
     converted: false,
     status: "PENDING",
 };
+const lagringstid = "2025-01-02T10:15:00Z";
 
 const updateUploads = (state: Partial<DocumentState>) => {
     act(() => mocks.onUpdate?.({ submissionId: "submission-1", ...state }));
@@ -62,9 +65,75 @@ describe("KlageForm opplasting", () => {
         mocks.onUpdate = undefined;
         mocks.send.mockReset();
         mocks.updateBegrunnelse.mockReset();
-        mocks.updateBegrunnelse.mockResolvedValue(undefined);
+        mocks.updateBegrunnelse.mockResolvedValue(lagringstid);
         mocks.push.mockReset();
+        mocks.replace.mockReset();
         mocks.fileSelectProps.mockReset();
+    });
+
+    it("viser sletting og sist lagret etter at begrunnelsen er lagret", async () => {
+        render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
+        const slett = screen.getByRole("button", { name: "Slett klagen" });
+        expect(slett).toBeDisabled();
+        expect(screen.getByText(/For å fortsette/)).toBeVisible();
+
+        await userEvent.type(screen.getByRole("textbox"), "Min begrunnelse");
+        expect(slett).toBeEnabled();
+        expect(screen.queryByText(/For å fortsette/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Sist lagret:/)).not.toBeInTheDocument();
+        expect(
+            await screen.findByText(
+                `Sist lagret: ${format(new Date(lagringstid), "dd.MM.yyyy 'kl' HH:mm")}`,
+                {},
+                { timeout: 3000 }
+            )
+        ).toBeVisible();
+    });
+
+    it("viser lagringstid fra utkastet ved gjenåpning", () => {
+        render(
+            <KlageForm
+                fiksDigisosId="soknad-1"
+                vedtakId="vedtak-1"
+                klageId="klage-1"
+                vedtakMottatt="2025-01-01"
+                initialBegrunnelse="Lagret"
+                initialSistLagret="2025-01-02T10:15:00"
+            />
+        );
+        expect(screen.getByText("Sist lagret: 02.01.2025 kl 10:15")).toBeVisible();
+    });
+
+    it("lar brukeren slette etter fullført opplasting", () => {
+        render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
+        const props = mocks.fileSelectProps.mock.lastCall?.[0] as { onUploadsAdded: (uploads: UploadState[]) => void };
+        act(() => props.onUploadsAdded([{ ...upload, correlationId: "upload-1" }]));
+        expect(screen.getByRole("button", { name: "Avbryt" })).toBeDisabled();
+        updateUploads({ uploads: [{ ...upload, correlationId: "upload-1", status: "COMPLETE", filId: "fil-1" }] });
+        expect(screen.getByRole("button", { name: "Slett klagen" })).toBeEnabled();
+        expect(screen.queryByText(/For å fortsette/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Sist lagret:/)).not.toBeInTheDocument();
+    });
+
+    it("lagrer før avbryt og beholder utkastet", async () => {
+        render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
+        await userEvent.type(screen.getByRole("textbox"), "Min begrunnelse");
+        await userEvent.click(screen.getByRole("button", { name: "Avbryt" }));
+        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
+        expect(mocks.updateBegrunnelse).toHaveBeenCalledWith(
+            expect.objectContaining({ data: expect.objectContaining({ tekst: "Min begrunnelse" }) }),
+            expect.anything()
+        );
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("blir på siden når lagring ved avbryt feiler", async () => {
+        mocks.updateBegrunnelse.mockRejectedValue(new Error("nede"));
+        render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
+        await userEvent.type(screen.getByRole("textbox"), "Min begrunnelse");
+        await userEvent.click(screen.getByRole("button", { name: "Avbryt" }));
+        expect(await screen.findByText(/Vi klarte ikke å lagre klagen din/)).toBeVisible();
+        expect(mocks.replace).not.toHaveBeenCalled();
     });
 
     it("uses the draft ID as the upload context and external reference", () => {

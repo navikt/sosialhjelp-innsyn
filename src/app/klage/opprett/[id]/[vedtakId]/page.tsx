@@ -50,6 +50,7 @@ const Page = async ({ params }: { params: Promise<{ id: string; vedtakId: string
                     vedtakId={vedtakId}
                     klageId={utkast.klageId}
                     initialBegrunnelse={utkast.begrunnelse ?? ""}
+                    initialSistLagret={utkast.sistOppdatert}
                     vedtaksbrev={sak.vedtaksBrev}
                     vedtakMottatt={sak.vedtaksdato}
                     soknadSendt={sak.soknadSendtDato}

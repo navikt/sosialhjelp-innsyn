@@ -66,12 +66,17 @@ test("keeps complaint text when changing language", async ({ page, request, base
             klageId: "klage-1",
             vedtakId: "vedtak-1",
             opprettet: "2025-11-21T10:00:00Z",
+            sistOppdatert: "2025-11-21T10:00:00Z",
             begrunnelse: "",
             opplastedeVedlegg: [],
         },
         "post"
     );
-    await msw.mockEndpoint("/api/v1/innsyn/test-id-1/klage/klage-1/begrunnelse/oppdater", {}, "post");
+    await msw.mockEndpoint(
+        "/api/v1/innsyn/test-id-1/klage/klage-1/begrunnelse/oppdater",
+        "2025-11-21T10:00:00Z",
+        "post"
+    );
     await page.context().addCookies([
         {
             name: "decorator-language",

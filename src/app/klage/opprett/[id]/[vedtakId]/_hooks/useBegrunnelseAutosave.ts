@@ -7,16 +7,31 @@ import { MAX_LEN_BACKGROUND } from "../_consts/consts";
 
 const DEBOUNCE_MS = 2000;
 
+const parseDato = (verdi?: string | null): Date | null => {
+    if (!verdi) return null;
+    const dato = new Date(verdi);
+    return Number.isNaN(dato.getTime()) ? null : dato;
+};
+
 interface Options {
     fiksDigisosId: string;
     klageId: string;
     vedtakId: string;
     initialTekst: string;
+    initialSistLagret?: string | null;
     tekst: string;
 }
 
-export const useBegrunnelseAutosave = ({ fiksDigisosId, klageId, vedtakId, initialTekst, tekst }: Options) => {
+export const useBegrunnelseAutosave = ({
+    fiksDigisosId,
+    klageId,
+    vedtakId,
+    initialTekst,
+    initialSistLagret,
+    tekst,
+}: Options) => {
     const [lagret, setLagret] = useState(initialTekst);
+    const [sistLagret, setSistLagret] = useState<Date | null>(() => parseDato(initialSistLagret));
     const [lagringFeilet, setLagringFeilet] = useState(false);
     const queryClient = useQueryClient();
     const mutationKey = ["begrunnelseAutosave", fiksDigisosId, klageId];
@@ -26,11 +41,12 @@ export const useBegrunnelseAutosave = ({ fiksDigisosId, klageId, vedtakId, initi
     });
 
     const lagre = async () => {
-        if (tekst.length > MAX_LEN_BACKGROUND) return;
+        if (tekst.length > MAX_LEN_BACKGROUND) throw new Error("Begrunnelsen er for lang");
         if (tekst === lagret && !queryClient.isMutating({ mutationKey, exact: true })) return;
 
-        await mutateAsync({ fiksDigisosId, klageId, data: { klageId, vedtakId, tekst } });
+        const oppdatert = await mutateAsync({ fiksDigisosId, klageId, data: { klageId, vedtakId, tekst } });
         setLagret(tekst);
+        setSistLagret(parseDato(oppdatert));
     };
 
     const [, avbryt] = useDebounce(
@@ -54,5 +70,5 @@ export const useBegrunnelseAutosave = ({ fiksDigisosId, klageId, vedtakId, initi
         }
     };
 
-    return { flush, avbryt, scope, lagringFeilet };
+    return { flush, avbryt, scope, lagringFeilet, sistLagret };
 };

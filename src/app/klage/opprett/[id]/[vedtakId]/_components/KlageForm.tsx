@@ -2,6 +2,7 @@
 
 import { FormProvider, SubmitHandler, useForm, useWatch } from "react-hook-form";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import z from "zod";
 import { FilUrl } from "@generated/model";
@@ -29,6 +30,7 @@ interface Props {
     vedtakId: string;
     klageId: string;
     initialBegrunnelse?: string;
+    initialSistLagret?: string | null;
     vedtakMottatt: string;
     soknadSendt?: string | null;
     navKontor?: string | null;
@@ -40,12 +42,15 @@ const KlageForm = ({
     vedtakId,
     klageId,
     initialBegrunnelse = "",
+    initialSistLagret,
     vedtaksbrev,
     navKontor,
     soknadSendt,
     vedtakMottatt,
 }: Props) => {
     const [aktivtSteg, setAktivtSteg] = useState(1);
+    const [avbryter, setAvbryter] = useState(false);
+    const router = useRouter();
 
     const contextId = klageId;
     const {
@@ -60,6 +65,7 @@ const KlageForm = ({
         !allValidated || hasFormErrors || (docState.uploads ?? []).some((u) => u.status === "FAILED");
     const alleVedleggLastetOpp = allFilesUploaded && (docState.uploads ?? []).every((u) => u.status === "COMPLETE");
     const vedleggKlare = alleVedleggLastetOpp && !vedleggHarFeil;
+    const vedleggLaster = (docState.uploads ?? []).some((upload) => ["PENDING", "PROCESSING"].includes(upload.status));
 
     const formMethods = useForm<FormValues>({
         resolver: zodResolver(klageSchema),
@@ -79,11 +85,13 @@ const KlageForm = ({
         avbryt: avbrytLagring,
         scope: lagringScope,
         lagringFeilet,
+        sistLagret,
     } = useBegrunnelseAutosave({
         fiksDigisosId,
         klageId,
         vedtakId,
         initialTekst: initialBegrunnelse,
+        initialSistLagret,
         tekst: background ?? "",
     });
 
@@ -102,7 +110,20 @@ const KlageForm = ({
         forkastKlage,
         isPending: forkasting,
         isError: forkastingFeilet,
-    } = useForkastKlage({ fiksDigisosId, klageId, docState, harInnhold, avbrytLagring, lagringScope });
+    } = useForkastKlage({ fiksDigisosId, klageId, docState, avbrytLagring, lagringScope });
+
+    const onAvbryt = async () => {
+        setAvbryter(true);
+        if (!(await formMethods.trigger("background"))) {
+            setAvbryter(false);
+            return;
+        }
+        if (await flushBegrunnelse()) {
+            router.replace(`/soknad/${fiksDigisosId}`);
+        } else {
+            setAvbryter(false);
+        }
+    };
 
     const onGaVidere = handleSubmit(async () => {
         if (!harInnhold || !vedleggKlare) return;
@@ -128,10 +149,17 @@ const KlageForm = ({
                             contextId={contextId}
                             vedtakId={vedtakId}
                             docState={docState}
-                            addUploads={addUploads}
+                            addUploads={(uploads) => {
+                                addUploads(uploads);
+                            }}
                             removeUpload={removeUpload}
                             onGaVidere={onGaVidere}
                             onForkastKlage={onForkastKlage}
+                            onAvbryt={onAvbryt}
+                            avbryter={avbryter}
+                            vedleggLaster={vedleggLaster}
+                            kanSlette={harInnhold || !!docState.uploads?.length}
+                            sistLagret={sistLagret}
                             harInnhold={harInnhold}
                             lagringFeilet={lagringFeilet}
                             alleVedleggLastetOpp={alleVedleggLastetOpp}

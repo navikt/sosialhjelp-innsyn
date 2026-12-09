@@ -10,19 +10,11 @@ interface Options {
     fiksDigisosId: string;
     klageId: string;
     docState: DocumentState;
-    harInnhold: boolean;
     avbrytLagring: () => void;
     lagringScope: { id: string };
 }
 
-export const useForkastKlage = ({
-    fiksDigisosId,
-    klageId,
-    docState,
-    harInnhold,
-    avbrytLagring,
-    lagringScope,
-}: Options) => {
+export const useForkastKlage = ({ fiksDigisosId, klageId, docState, avbrytLagring, lagringScope }: Options) => {
     const router = useRouter();
     const [visBekreftModal, setVisBekreftModal] = useState(false);
 
@@ -53,13 +45,7 @@ export const useForkastKlage = ({
         forkastMutation.mutate();
     };
 
-    const onForkastKlage = () => {
-        if (harInnhold) {
-            setVisBekreftModal(true);
-        } else {
-            forkastKlage();
-        }
-    };
+    const onForkastKlage = () => setVisBekreftModal(true);
 
     return {
         visBekreftModal,

@@ -22,6 +22,7 @@ const mockUtkast = (begrunnelse: string | undefined) =>
             opplastedeVedlegg: [],
             vedtakId: "vedtak-1",
             opprettet: "2025-01-01T00:00:00Z",
+            sistOppdatert: "2025-01-01T00:00:00Z",
             begrunnelse,
         })
     );
@@ -40,6 +41,7 @@ describe("StegOppsummering", () => {
                 klageId: "annet-utkast",
                 vedtakId: "vedtak-1",
                 opprettet: "2025-01-01T00:00:00Z",
+                sistOppdatert: "2025-01-01T00:00:00Z",
                 opplastedeVedlegg: [],
                 begrunnelse: "Annen tekst",
             })

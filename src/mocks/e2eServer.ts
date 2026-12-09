@@ -76,6 +76,7 @@ const getE2eServer = (): SetupServer => {
                     klageId: "klage-1",
                     vedtakId: params.vedtakId,
                     opprettet: "2025-11-21T10:00:00Z",
+                    sistOppdatert: "2025-11-21T10:00:00Z",
                     begrunnelse: "",
                     opplastedeVedlegg: [],
                 })

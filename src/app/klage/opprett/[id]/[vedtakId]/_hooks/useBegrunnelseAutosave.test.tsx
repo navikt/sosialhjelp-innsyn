@@ -16,6 +16,7 @@ vi.mock("@generated/klage-controller/klage-controller", async () => {
 });
 
 const options = { fiksDigisosId: "soknad-1", klageId: "klage-1", vedtakId: "vedtak-1", initialTekst: "" };
+const lagringstid = "2025-01-02T10:15:00Z";
 
 const setup = () => {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
@@ -30,22 +31,24 @@ const setup = () => {
 
 beforeEach(() => {
     vi.useFakeTimers();
-    mocks.save.mockReset().mockResolvedValue(undefined);
+    mocks.save.mockReset().mockResolvedValue(lagringstid);
 });
 
 afterEach(() => vi.useRealTimers());
 
 describe("useBegrunnelseAutosave", () => {
     it("saves the latest text two seconds after the last change", async () => {
-        const { rerender } = setup();
+        const { result, rerender } = setup();
         rerender({ tekst: "første" });
         await act(() => vi.advanceTimersByTimeAsync(1500));
         rerender({ tekst: "siste" });
         await act(() => vi.advanceTimersByTimeAsync(1999));
         expect(mocks.save).not.toHaveBeenCalled();
+        expect(result.current.sistLagret).toBeNull();
 
         await act(() => vi.advanceTimersByTimeAsync(1));
         expect(mocks.save).toHaveBeenCalledTimes(1);
+        expect(result.current.sistLagret).toEqual(new Date(lagringstid));
         expect(mocks.save).toHaveBeenCalledWith(
             {
                 fiksDigisosId: "soknad-1",
@@ -54,6 +57,14 @@ describe("useBegrunnelseAutosave", () => {
             },
             expect.anything()
         );
+    });
+
+    it("viser ikke ugyldig lagringstid fra backend", async () => {
+        mocks.save.mockResolvedValueOnce("ugyldig");
+        const { result, rerender } = setup();
+        rerender({ tekst: "tekst" });
+        await act(() => vi.advanceTimersByTimeAsync(2000));
+        expect(result.current.sistLagret).toBeNull();
     });
 
     it("flushes immediately and retries a failed save", async () => {

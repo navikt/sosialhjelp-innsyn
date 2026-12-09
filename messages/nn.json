@@ -511,6 +511,8 @@
         "gaVidereKnapp": "Sjå oppsummering",
         "tilbakeKnapp": "Tilbake",
         "forkastKlageKnapp": "Avbryt",
+        "slettKlageKnapp": "Slett klaga",
+        "sistLagret": "Sist lagra: {dato} kl {tid}",
         "manglerInnhold": "For å halde fram må du forklare kvifor du er usamd i vedtaket.",
         "vedleggLaster": "Vent til alle vedlegga er lasta opp.",
         "vedleggHarFeil": "Fjern vedlegg med feil før du går vidare.",
@@ -536,9 +538,9 @@
         }
     },
     "ForkastKlageModal": {
-        "overskrift": "Er du sikker på at du vil avbryte?",
-        "beskrivelse": "Når du avbryt, blir klaga di og alt innhald sletta. Dette gjeld også grunngivinga du har skrive og vedlegg du har lasta opp.",
-        "bekreft": "Ja, avbryt og slett klaga",
+        "overskrift": "Er du sikker på at du vil slette klaga?",
+        "beskrivelse": "Viss du slettar klaga, blir grunngivinga og vedlegga sletta.",
+        "bekreft": "Ja, slett klaga",
         "behold": "Behald klaga",
         "sletterFeilet": "Vi klarte ikkje å slette klaga. Prøv igjen seinare."
     },

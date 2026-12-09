@@ -141,11 +141,9 @@ describe("KlageForm forkast", () => {
         renderForm();
         await user.click(screen.getByText("forkast"));
 
-        const dialog = await screen.findByRole("dialog", { name: "Er du sikker på at du vil avbryte?" });
+        const dialog = await screen.findByRole("dialog", { name: "Er du sikker på at du vil slette klagen?" });
         expect(dialog).toBeVisible();
-        expect(dialog).toHaveAccessibleDescription(
-            "Når du avbryter vil klagen din og alt av innhold bli slettet. Dette inkluderer begrunnelsen du har skrevet og vedlegg du har lastet opp."
-        );
+        expect(dialog).toHaveAccessibleDescription("Hvis du sletter klagen, blir begrunnelsen og vedleggene slettet.");
         await user.click(screen.getByRole("button", { name: "Behold klagen" }));
 
         await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -158,18 +156,18 @@ describe("KlageForm forkast", () => {
         const user = userEvent.setup();
         renderForm();
         await user.click(screen.getByText("forkast"));
-        await user.click(await screen.findByRole("button", { name: "Ja, avbryt og slett klagen" }));
+        await user.click(await screen.findByRole("button", { name: "Ja, slett klagen" }));
 
         await waitFor(() => expect(screen.getByRole("button", { name: "Behold klagen" })).toBeDisabled());
         await user.keyboard("{Escape}");
-        expect(screen.getByRole("dialog", { name: "Er du sikker på at du vil avbryte?" })).toBeVisible();
+        expect(screen.getByRole("dialog", { name: "Er du sikker på at du vil slette klagen?" })).toBeVisible();
         expect(mocks.replace).not.toHaveBeenCalled();
     });
 
     it("deletes by submissionId, not klageId, then navigates to the soknad", async () => {
         renderForm();
         await userEvent.click(screen.getByText("forkast"));
-        await userEvent.click(await screen.findByRole("button", { name: "Ja, avbryt og slett klagen" }));
+        await userEvent.click(await screen.findByRole("button", { name: "Ja, slett klagen" }));
 
         await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
         expect(mocks.deleteSubmission).toHaveBeenCalledTimes(1);
@@ -183,7 +181,7 @@ describe("KlageForm forkast", () => {
         mocks.deleteSubmission.mockRejectedValue(new Error("boom"));
         renderForm();
         await userEvent.click(screen.getByText("forkast"));
-        await userEvent.click(await screen.findByRole("button", { name: "Ja, avbryt og slett klagen" }));
+        await userEvent.click(await screen.findByRole("button", { name: "Ja, slett klagen" }));
 
         await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
     });
@@ -198,7 +196,7 @@ describe("KlageForm forkast", () => {
         );
         renderForm();
         await userEvent.click(screen.getByText("forkast"));
-        await userEvent.click(await screen.findByRole("button", { name: "Ja, avbryt og slett klagen" }));
+        await userEvent.click(await screen.findByRole("button", { name: "Ja, slett klagen" }));
 
         await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
         expect(slettet).toBe(true);
@@ -210,24 +208,25 @@ describe("KlageForm forkast", () => {
         );
         renderForm();
         await userEvent.click(screen.getByText("forkast"));
-        await userEvent.click(await screen.findByRole("button", { name: "Ja, avbryt og slett klagen" }));
+        await userEvent.click(await screen.findByRole("button", { name: "Ja, slett klagen" }));
 
         expect(await screen.findByText(/Vi klarte ikke å slette klagen/)).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Ja, avbryt og slett klagen" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Ja, slett klagen" })).toBeInTheDocument();
         expect(mocks.replace).not.toHaveBeenCalled();
 
         server.use(
             http.post("*/api/v1/innsyn/soknad-1/klage/klage-1/slett", () => new HttpResponse(null, { status: 200 }))
         );
-        await userEvent.click(screen.getByRole("button", { name: "Ja, avbryt og slett klagen" }));
+        await userEvent.click(screen.getByRole("button", { name: "Ja, slett klagen" }));
 
         await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
     });
 
-    it("navigates without deleting when there are no uploads", async () => {
+    it("deletes a text-only draft after confirmation", async () => {
         mocks.docState = { submissionId: "submission-9", uploads: [] };
         renderForm();
         await userEvent.click(screen.getByText("forkast"));
+        await userEvent.click(await screen.findByRole("button", { name: "Ja, slett klagen" }));
 
         await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
         expect(mocks.deleteSubmission).not.toHaveBeenCalled();

@@ -524,6 +524,8 @@
         "gaVidereKnapp": "Se oppsummering",
         "tilbakeKnapp": "Tilbake",
         "forkastKlageKnapp": "Avbryt",
+        "slettKlageKnapp": "Slett klagen",
+        "sistLagret": "Sist lagret: {dato} kl {tid}",
         "manglerInnhold": "For å fortsette må du skrive hvorfor du er uenig i vedtaket.",
         "vedleggLaster": "Vent til alle vedlegg er lastet opp.",
         "vedleggHarFeil": "Fjern vedlegg med feil før du går videre.",
@@ -549,9 +551,9 @@
         }
     },
     "ForkastKlageModal": {
-        "overskrift": "Er du sikker på at du vil avbryte?",
-        "beskrivelse": "Når du avbryter vil klagen din og alt av innhold bli slettet. Dette inkluderer begrunnelsen du har skrevet og vedlegg du har lastet opp.",
-        "bekreft": "Ja, avbryt og slett klagen",
+        "overskrift": "Er du sikker på at du vil slette klagen?",
+        "beskrivelse": "Hvis du sletter klagen, blir begrunnelsen og vedleggene slettet.",
+        "bekreft": "Ja, slett klagen",
         "behold": "Behold klagen",
         "sletterFeilet": "Vi klarte ikke å slette klagen. Prøv igjen senere."
     },

@@ -512,6 +512,8 @@
         "gaVidereKnapp": "View summary",
         "tilbakeKnapp": "Back",
         "forkastKlageKnapp": "Cancel",
+        "slettKlageKnapp": "Delete complaint",
+        "sistLagret": "Last saved: {dato} at {tid}",
         "manglerInnhold": "To continue, explain why you disagree with the decision.",
         "vedleggLaster": "Wait until all attachments have been uploaded.",
         "vedleggHarFeil": "Remove attachments with errors before continuing.",
@@ -537,9 +539,9 @@
         }
     },
     "ForkastKlageModal": {
-        "overskrift": "Are you sure you want to cancel?",
-        "beskrivelse": "If you cancel, your complaint and all its content will be deleted. This includes the explanation you have written and any attachments you have uploaded.",
-        "bekreft": "Yes, cancel and delete the complaint",
+        "overskrift": "Are you sure you want to delete the complaint?",
+        "beskrivelse": "If you delete the complaint, your explanation and attachments will be deleted.",
+        "bekreft": "Yes, delete the complaint",
         "behold": "Keep the complaint",
         "sletterFeilet": "We could not delete the complaint. Please try again later."
     },
