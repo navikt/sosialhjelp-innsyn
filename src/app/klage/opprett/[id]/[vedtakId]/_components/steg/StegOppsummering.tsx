@@ -4,43 +4,28 @@ import { ArrowLeftIcon, PaperplaneIcon } from "@navikt/aksel-icons";
 import { BodyShort, Button, FormSummary, GuidePanel, HStack, Link, LocalAlert, VStack } from "@navikt/ds-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { parseISO } from "date-fns";
-import { UploadState } from "@components/filopplasting/api/useDocumentState";
 import { useQuery } from "@tanstack/react-query";
 import { getOrCreateDraft } from "@generated/klage-controller/klage-controller";
 import useIsMobile from "@utils/useIsMobile";
 import { browserEnv } from "@config/env";
+import { useKlageFormContext } from "../KlageFormContext";
 
-interface Props {
-    fiksDigisosId: string;
-    vedtakId: string;
-    klageId: string;
-    isLoading: boolean;
-    isError: boolean;
-    ikkeTilgjengelig?: boolean;
-    klagefristUtlopt?: boolean;
-    onTilbake: () => void;
-    uploads: UploadState[];
-    otherInfo: OtherInfo;
-}
-
-interface OtherInfo {
-    vedtakMottatt: string;
-    soknadSendt?: string | null;
-    navKontor?: string | null;
-}
-
-const StegOppsummering = ({
-    fiksDigisosId,
-    vedtakId,
-    klageId,
-    isLoading,
-    isError,
-    ikkeTilgjengelig = false,
-    klagefristUtlopt = false,
-    onTilbake,
-    uploads,
-    otherInfo,
-}: Props) => {
+const StegOppsummering = () => {
+    const {
+        fiksDigisosId,
+        vedtakId,
+        klageId,
+        isSending,
+        sendingFeilet,
+        lagringFeilet,
+        ikkeTilgjengelig,
+        klagefristUtlopt,
+        onTilbake,
+        vedlegg: { completeUploads: uploads },
+        navKontor,
+        soknadSendt,
+        vedtakMottatt,
+    } = useKlageFormContext();
     const draft = useQuery({
         queryKey: ["klageUtkastOppsummering", fiksDigisosId, vedtakId, klageId],
         queryFn: async () => {
@@ -108,20 +93,20 @@ const StegOppsummering = ({
                         <FormSummary.Label>{t("oppsummering.ovrigeOpplysninger")}</FormSummary.Label>
                         <FormSummary.Value>
                             <FormSummary.Answers>
-                                {otherInfo.soknadSendt && (
+                                {soknadSendt && (
                                     <FormSummary.Answer>
                                         <FormSummary.Label>{t("oppsummering.soknadSendt")}</FormSummary.Label>
-                                        <FormSummary.Value>{formatDate(otherInfo.soknadSendt)}</FormSummary.Value>
+                                        <FormSummary.Value>{formatDate(soknadSendt)}</FormSummary.Value>
                                     </FormSummary.Answer>
                                 )}
                                 <FormSummary.Answer>
                                     <FormSummary.Label>{t("oppsummering.vedtakMottatt")}</FormSummary.Label>
-                                    <FormSummary.Value>{formatDate(otherInfo.vedtakMottatt)}</FormSummary.Value>
+                                    <FormSummary.Value>{formatDate(vedtakMottatt)}</FormSummary.Value>
                                 </FormSummary.Answer>
-                                {otherInfo.navKontor && (
+                                {navKontor && (
                                     <FormSummary.Answer>
                                         <FormSummary.Label>{t("oppsummering.navKontor")}</FormSummary.Label>
-                                        <FormSummary.Value>{otherInfo.navKontor}</FormSummary.Value>
+                                        <FormSummary.Value>{navKontor}</FormSummary.Value>
                                     </FormSummary.Answer>
                                 )}
                             </FormSummary.Answers>
@@ -136,14 +121,14 @@ const StegOppsummering = ({
                         type="button"
                         className="mb-4"
                         variant="secondary"
-                        disabled={isLoading}
+                        disabled={isSending}
                         icon={<ArrowLeftIcon aria-hidden />}
                         iconPosition="left"
                     >
                         {t("tilbakeKnapp")}
                     </Button>
                     <Button
-                        loading={isLoading}
+                        loading={isSending}
                         disabled={!draft.isSuccess}
                         type="submit"
                         className="mb-4"
@@ -181,7 +166,7 @@ const StegOppsummering = ({
                         </LocalAlert.Content>
                     </LocalAlert>
                 )}
-                {(isError || draft.isError) && (
+                {(lagringFeilet || sendingFeilet || draft.isError) && (
                     <LocalAlert status="error">
                         <LocalAlert.Header>
                             <LocalAlert.Title as="h2">{t("sendingFeilet")}</LocalAlert.Title>

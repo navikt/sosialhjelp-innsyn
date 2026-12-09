@@ -11,11 +11,12 @@ import { MAX_LEN_BACKGROUND } from "../_consts/consts";
 import { useBegrunnelseAutosave } from "../_hooks/useBegrunnelseAutosave";
 import { useForkastKlage } from "../_hooks/useForkastKlage";
 import { useSendDraftMutation } from "../_hooks/useSendDraftMutation";
+import { useKlageVedlegg } from "../_hooks/useKlageVedlegg";
 
 import BekreftForkastModal from "./BekreftForkastModal";
 import StegBegrunnelse from "./steg/StegBegrunnelse";
 import StegOppsummering from "./steg/StegOppsummering";
-import { useDocumentState } from "@components/filopplasting/api/useDocumentState";
+import { KlageFormProvider } from "./KlageFormContext";
 
 export type FormValues = {
     background: string | null;
@@ -52,20 +53,8 @@ const KlageForm = ({
     const [avbryter, setAvbryter] = useState(false);
     const router = useRouter();
 
-    const contextId = klageId;
-    const {
-        state: docState,
-        addUploads,
-        removeUpload,
-        allFilesUploaded,
-        allValidated,
-        hasFormErrors,
-    } = useDocumentState(contextId);
-    const vedleggHarFeil =
-        !allValidated || hasFormErrors || (docState.uploads ?? []).some((u) => u.status === "FAILED");
-    const alleVedleggLastetOpp = allFilesUploaded && (docState.uploads ?? []).every((u) => u.status === "COMPLETE");
-    const vedleggKlare = alleVedleggLastetOpp && !vedleggHarFeil;
-    const vedleggLaster = (docState.uploads ?? []).some((upload) => ["PENDING", "PROCESSING"].includes(upload.status));
+    const vedlegg = useKlageVedlegg(klageId);
+    const { state: docState, vedleggKlare, validUploads } = vedlegg;
 
     const formMethods = useForm<FormValues>({
         resolver: zodResolver(klageSchema),
@@ -75,10 +64,7 @@ const KlageForm = ({
     });
     const { handleSubmit, control } = formMethods;
     const background = useWatch({ control, name: "background" });
-    const validUploads = docState.uploads?.filter(
-        (upload) => upload.status === "COMPLETE" && !upload.validations?.length
-    );
-    const harInnhold = Boolean(background?.trim()) || (!!validUploads && validUploads.length > 0);
+    const harInnhold = Boolean(background?.trim()) || validUploads.length > 0;
 
     const {
         flush: flushBegrunnelse,
@@ -140,48 +126,36 @@ const KlageForm = ({
     return (
         <>
             <FormProvider {...formMethods}>
-                <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-20">
-                    {aktivtSteg === 1 && (
-                        <StegBegrunnelse
-                            vedtaksbrev={vedtaksbrev}
-                            vedtaksDato={vedtakMottatt}
-                            klageId={klageId}
-                            contextId={contextId}
-                            vedtakId={vedtakId}
-                            docState={docState}
-                            addUploads={(uploads) => {
-                                addUploads(uploads);
-                            }}
-                            removeUpload={removeUpload}
-                            onGaVidere={onGaVidere}
-                            onForkastKlage={onForkastKlage}
-                            onAvbryt={onAvbryt}
-                            avbryter={avbryter}
-                            vedleggLaster={vedleggLaster}
-                            kanSlette={harInnhold || !!docState.uploads?.length}
-                            sistLagret={sistLagret}
-                            harInnhold={harInnhold}
-                            lagringFeilet={lagringFeilet}
-                            alleVedleggLastetOpp={alleVedleggLastetOpp}
-                            vedleggHarFeil={vedleggHarFeil}
-                        />
-                    )}
-
-                    {aktivtSteg === 2 && (
-                        <StegOppsummering
-                            fiksDigisosId={fiksDigisosId}
-                            vedtakId={vedtakId}
-                            klageId={klageId}
-                            isLoading={isSending}
-                            isError={lagringFeilet || sendingFeilet}
-                            ikkeTilgjengelig={ikkeTilgjengelig}
-                            klagefristUtlopt={klagefristUtlopt}
-                            onTilbake={() => setAktivtSteg(1)}
-                            uploads={(docState.uploads ?? []).filter((upload) => upload.status === "COMPLETE")}
-                            otherInfo={{ navKontor, soknadSendt, vedtakMottatt }}
-                        />
-                    )}
-                </form>
+                <KlageFormProvider
+                    value={{
+                        fiksDigisosId,
+                        vedtakId,
+                        klageId,
+                        vedtaksbrev,
+                        vedtakMottatt,
+                        soknadSendt,
+                        navKontor,
+                        vedlegg,
+                        harInnhold,
+                        kanSlette: harInnhold || !!docState.uploads?.length,
+                        sistLagret,
+                        lagringFeilet,
+                        avbryter,
+                        isSending,
+                        sendingFeilet,
+                        ikkeTilgjengelig,
+                        klagefristUtlopt,
+                        onAvbryt,
+                        onGaVidere,
+                        onTilbake: () => setAktivtSteg(1),
+                        onForkastKlage,
+                    }}
+                >
+                    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-20">
+                        {aktivtSteg === 1 && <StegBegrunnelse />}
+                        {aktivtSteg === 2 && <StegOppsummering />}
+                    </form>
+                </KlageFormProvider>
             </FormProvider>
 
             <BekreftForkastModal

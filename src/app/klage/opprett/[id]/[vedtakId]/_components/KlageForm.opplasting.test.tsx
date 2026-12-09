@@ -194,7 +194,12 @@ describe("KlageForm opplasting", () => {
 
     it("venter på at alle vedlegg er fullført før brukeren kan gå videre", async () => {
         render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
-        updateUploads({ uploads: [upload, { ...upload, id: "upload-2", status: "COMPLETE", filId: "fil-2" }] });
+        updateUploads({
+            uploads: [
+                upload,
+                { ...upload, id: "upload-2", originalFilename: "vedlegg-2.pdf", status: "COMPLETE", filId: "fil-2" },
+            ],
+        });
 
         const button = screen.getByRole("button", { name: "Se oppsummering" });
         expect(button).toBeDisabled();
@@ -210,6 +215,21 @@ describe("KlageForm opplasting", () => {
         expect(button).toBeEnabled();
         await userEvent.click(button);
         expect(await screen.findByText("Oppsummering av klagen")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "vedlegg.pdf" })).toBeVisible();
+        expect(screen.getByRole("link", { name: "vedlegg-2.pdf" })).toBeVisible();
+
+        await userEvent.click(screen.getByRole("button", { name: "Tilbake" }));
+        expect(screen.getByRole("button", { name: "Se oppsummering" })).toBeEnabled();
+        expect(mocks.fileSelectProps).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                docState: expect.objectContaining({
+                    uploads: expect.arrayContaining([
+                        expect.objectContaining({ id: "upload-1", status: "COMPLETE" }),
+                        expect.objectContaining({ id: "upload-2", status: "COMPLETE" }),
+                    ]),
+                }),
+            })
+        );
     });
 
     it.each([

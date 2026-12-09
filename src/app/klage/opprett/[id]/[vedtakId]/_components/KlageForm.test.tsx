@@ -36,27 +36,39 @@ vi.mock("@components/filopplasting/api/useDocumentState", () => ({
             hasFormErrors: false,
         }) satisfies Partial<ReturnType<typeof useDocumentState>>,
 }));
-vi.mock("./steg/StegBegrunnelse", () => ({
-    default: ({ onGaVidere, onForkastKlage }: { onGaVidere: () => void; onForkastKlage: () => void }) => (
-        <>
-            <button type="button" onClick={onGaVidere}>
-                Neste
-            </button>
-            <button type="button" onClick={onForkastKlage}>
-                forkast
-            </button>
-        </>
-    ),
-}));
-vi.mock("./steg/StegOppsummering", () => ({
-    default: ({ isError, ikkeTilgjengelig }: { isError: boolean; ikkeTilgjengelig: boolean }) => (
-        <>
-            <button type="submit">Send klage</button>
-            {isError && <p role="alert">Sending feilet</p>}
-            {ikkeTilgjengelig && <p role="alert">Klage er ikke tilgjengelig</p>}
-        </>
-    ),
-}));
+vi.mock("./steg/StegBegrunnelse", async () => {
+    const { useKlageFormContext } = await import("./KlageFormContext");
+    return {
+        default: function MockStegBegrunnelse() {
+            const { onGaVidere, onForkastKlage } = useKlageFormContext();
+            return (
+                <>
+                    <button type="button" onClick={onGaVidere}>
+                        Neste
+                    </button>
+                    <button type="button" onClick={onForkastKlage}>
+                        forkast
+                    </button>
+                </>
+            );
+        },
+    };
+});
+vi.mock("./steg/StegOppsummering", async () => {
+    const { useKlageFormContext } = await import("./KlageFormContext");
+    return {
+        default: function MockStegOppsummering() {
+            const { lagringFeilet, sendingFeilet, ikkeTilgjengelig } = useKlageFormContext();
+            return (
+                <>
+                    <button type="submit">Send klage</button>
+                    {(lagringFeilet || sendingFeilet) && <p role="alert">Sending feilet</p>}
+                    {ikkeTilgjengelig && <p role="alert">Klage er ikke tilgjengelig</p>}
+                </>
+            );
+        },
+    };
+});
 
 const historyKey = getHentHendelserBetaQueryKey("soknad-1");
 const complaintsKey = getHentKlagerQueryKey("soknad-1");
