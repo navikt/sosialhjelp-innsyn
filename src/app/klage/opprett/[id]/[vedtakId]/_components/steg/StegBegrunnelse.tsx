@@ -109,7 +109,7 @@ const StegBegrunnelse = ({
                 />
             </Provider>
             <FileSelectNew
-                target={{ type: "klage", klageId: klageId }}
+                target={{ type: "klage", klageId, navEksternRefId: klageId }}
                 docState={docState}
                 contextId={contextId}
                 onUploadsAdded={addUploads}

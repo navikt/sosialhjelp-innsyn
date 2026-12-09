@@ -6,12 +6,13 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { parseISO } from "date-fns";
 import { UploadState } from "@components/filopplasting/api/useDocumentState";
 import { useQuery } from "@tanstack/react-query";
-import { getDraft } from "@generated/klage-controller/klage-controller";
+import { getOrCreateDraft } from "@generated/klage-controller/klage-controller";
 import useIsMobile from "@utils/useIsMobile";
 import { browserEnv } from "@config/env";
 
 interface Props {
     fiksDigisosId: string;
+    vedtakId: string;
     klageId: string;
     isLoading: boolean;
     isError: boolean;
@@ -30,6 +31,7 @@ interface OtherInfo {
 
 const StegOppsummering = ({
     fiksDigisosId,
+    vedtakId,
     klageId,
     isLoading,
     isError,
@@ -40,8 +42,12 @@ const StegOppsummering = ({
     otherInfo,
 }: Props) => {
     const draft = useQuery({
-        queryKey: ["klageUtkastOppsummering", fiksDigisosId, klageId],
-        queryFn: () => getDraft(fiksDigisosId, klageId),
+        queryKey: ["klageUtkastOppsummering", fiksDigisosId, vedtakId, klageId],
+        queryFn: async () => {
+            const utkast = await getOrCreateDraft(fiksDigisosId, vedtakId);
+            if (utkast.klageId !== klageId) throw new Error("Klageutkastet er endret");
+            return utkast;
+        },
         staleTime: 0,
         gcTime: 0,
         refetchOnMount: "always",

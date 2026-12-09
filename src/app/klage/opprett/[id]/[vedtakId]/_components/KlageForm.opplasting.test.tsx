@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
     send: vi.fn(),
     updateBegrunnelse: vi.fn(),
     push: vi.fn(),
+    fileSelectProps: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -28,16 +29,20 @@ vi.mock("@components/filopplasting/api/openEventChannel", () => ({
         return () => {};
     },
 }));
-vi.mock("@components/filopplasting/FileSelectNew", () => ({ default: () => null }));
+vi.mock("@components/filopplasting/FileSelectNew", () => ({
+    default: (props: unknown) => {
+        mocks.fileSelectProps(props);
+        return null;
+    },
+}));
 vi.mock("@generated/klage-controller/klage-controller", async () => {
     const { useMutation } = await import("@tanstack/react-query");
     return {
         useSendDraft: () => useMutation({ mutationFn: mocks.send }),
         useUpdateBegrunnelse: () => useMutation({ mutationFn: mocks.updateBegrunnelse }),
-        getDraft: async () => ({ begrunnelse: "Begrunnelse", vedtakId: "vedtak-1" }),
+        getOrCreateDraft: async () => ({ klageId: "klage-1", begrunnelse: "Begrunnelse", vedtakId: "vedtak-1" }),
         deleteDraft: vi.fn(),
         getHentKlagerQueryKey: () => [],
-        getGetDraftsQueryKey: () => [],
     };
 });
 
@@ -59,6 +64,25 @@ describe("KlageForm opplasting", () => {
         mocks.updateBegrunnelse.mockReset();
         mocks.updateBegrunnelse.mockResolvedValue(undefined);
         mocks.push.mockReset();
+        mocks.fileSelectProps.mockReset();
+    });
+
+    it("uses the draft ID as the upload context and external reference", () => {
+        render(
+            <KlageForm
+                fiksDigisosId="soknad-1"
+                vedtakId="vedtak-1"
+                klageId="fetched-klage-id"
+                vedtakMottatt="2025-01-01"
+            />
+        );
+
+        expect(mocks.fileSelectProps).toHaveBeenCalledWith(
+            expect.objectContaining({
+                contextId: "fetched-klage-id",
+                target: { type: "klage", klageId: "fetched-klage-id", navEksternRefId: "fetched-klage-id" },
+            })
+        );
     });
 
     it("lagrer begrunnelsen i backend etter en pause i skrivingen, ikke per tegn", async () => {

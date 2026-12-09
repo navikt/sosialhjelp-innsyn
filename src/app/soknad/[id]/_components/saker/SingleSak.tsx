@@ -1,5 +1,5 @@
 import { Heading, VStack } from "@navikt/ds-react";
-import { KlageRef, KlageUtkastRef, SaksStatusResponse } from "@generated/model";
+import { KlageRef, SaksStatusResponse } from "@generated/model";
 import { useTranslations } from "next-intl";
 
 import VedtakListe from "./VedtakListe";
@@ -8,10 +8,9 @@ import { sortVedtak } from "./sort";
 interface Props {
     sak: SaksStatusResponse;
     klager?: KlageRef[];
-    utkast?: KlageUtkastRef[];
 }
 
-const SingleSak = ({ sak, klager, utkast }: Props) => {
+const SingleSak = ({ sak, klager }: Props) => {
     const t = useTranslations("VedtakListe");
     const vedtak = sortVedtak(sak.vedtak);
 
@@ -27,7 +26,6 @@ const SingleSak = ({ sak, klager, utkast }: Props) => {
             <VedtakListe
                 vedtak={vedtak}
                 klager={klager}
-                utkast={utkast}
                 id="vedtak-liste"
                 labelledById="vedtak-heading"
                 showMoreSuffix={t("showMoreSuffix")}

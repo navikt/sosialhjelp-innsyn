@@ -30,6 +30,7 @@ describe("SoknadCard", () => {
                                 dato: new Date().toISOString(),
                                 utfall: "INNVILGET",
                                 kanKlage: true,
+                                hasKlageUtkast: false,
                             },
                             {
                                 vedtaksFilUrl: "url2",
@@ -37,6 +38,7 @@ describe("SoknadCard", () => {
                                 dato: new Date().toISOString(),
                                 utfall: "INNVILGET",
                                 kanKlage: true,
+                                hasKlageUtkast: false,
                             },
                         ],
                     },

@@ -19,6 +19,7 @@ const vedtak = [
         dato: "2026-03-03",
         utfall: "INNVILGET" as const,
         kanKlage: true,
+        hasKlageUtkast: false,
     },
     {
         id: "older",
@@ -26,6 +27,7 @@ const vedtak = [
         dato: "2026-02-02",
         utfall: "AVSLATT" as const,
         kanKlage: true,
+        hasKlageUtkast: false,
     },
 ];
 

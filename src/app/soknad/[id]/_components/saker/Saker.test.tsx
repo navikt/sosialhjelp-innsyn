@@ -15,8 +15,6 @@ vi.mock("@generated/saks-status-controller/saks-status-controller", () => ({
 vi.mock("@generated/klage-controller/klage-controller", () => ({
     useHentKlager: () => ({ data: undefined }),
     useKanSendeKlage: () => ({ data: undefined }),
-    useGetDrafts: () => ({ data: undefined }),
-    useCreateDraft: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
 }));
 
 const vedtak = {

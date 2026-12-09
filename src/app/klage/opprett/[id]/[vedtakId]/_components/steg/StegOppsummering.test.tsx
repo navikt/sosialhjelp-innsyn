@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@test/test-utils";
 import { server } from "../../../../../../../mocks/server";
-import { getGetDraftMockHandler } from "@generated/klage-controller/klage-controller.msw";
+import { getGetOrCreateDraftMockHandler } from "@generated/klage-controller/klage-controller.msw";
 import StegOppsummering from "./StegOppsummering";
 
 const baseProps = {
@@ -9,6 +9,7 @@ const baseProps = {
     isError: false,
     onTilbake: vi.fn(),
     fiksDigisosId: "soknad-1",
+    vedtakId: "vedtak-1",
     klageId: "klage-1",
     uploads: [],
     otherInfo: { vedtakMottatt: "2025-01-01" },
@@ -16,7 +17,7 @@ const baseProps = {
 
 const mockUtkast = (begrunnelse: string | undefined) =>
     server.use(
-        getGetDraftMockHandler({
+        getGetOrCreateDraftMockHandler({
             klageId: "klage-1",
             opplastedeVedlegg: [],
             vedtakId: "vedtak-1",
@@ -31,6 +32,21 @@ describe("StegOppsummering", () => {
     it("viser begrunnelsen hentet fra backend", async () => {
         render(<StegOppsummering {...baseProps} />);
         expect(await screen.findByText("Begrunnelse")).toBeInTheDocument();
+    });
+
+    it("hindrer innsending dersom utkastet er erstattet", async () => {
+        server.use(
+            getGetOrCreateDraftMockHandler({
+                klageId: "annet-utkast",
+                vedtakId: "vedtak-1",
+                opprettet: "2025-01-01T00:00:00Z",
+                opplastedeVedlegg: [],
+                begrunnelse: "Annen tekst",
+            })
+        );
+        render(<StegOppsummering {...baseProps} />);
+        expect(await screen.findByRole("alert")).toHaveTextContent(/Sending av klage feilet/);
+        expect(screen.getByRole("button", { name: "Send inn" })).toBeDisabled();
     });
 
     it("viser ingen varsler som standard", () => {

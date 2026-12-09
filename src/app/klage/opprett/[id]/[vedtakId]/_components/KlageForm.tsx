@@ -8,12 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { logger } from "@navikt/next-logger";
 import { FilUrl } from "@generated/model";
-import {
-    deleteDraft,
-    getGetDraftsQueryKey,
-    getHentKlagerQueryKey,
-    useSendDraft,
-} from "@generated/klage-controller/klage-controller";
+import { deleteDraft, getHentKlagerQueryKey, useSendDraft } from "@generated/klage-controller/klage-controller";
 import { getHentHendelserBetaQueryKey } from "@generated/hendelse-controller/hendelse-controller";
 import { FetchError } from "../../../../../../custom-fetch";
 
@@ -129,7 +124,6 @@ const KlageForm = ({
 
                 await Promise.all([
                     queryClient.invalidateQueries({ queryKey: getHentKlagerQueryKey(fiksDigisosId) }),
-                    queryClient.invalidateQueries({ queryKey: getGetDraftsQueryKey(fiksDigisosId) }),
                     queryClient.invalidateQueries({ queryKey: getHentHendelserBetaQueryKey(fiksDigisosId) }),
                 ]);
                 startSending(() => router.push(`/klage/kvittering/${fiksDigisosId}/${klageId}`));
@@ -169,7 +163,6 @@ const KlageForm = ({
         },
         onError: (error) => logger.warn(`Sletting av klageutkast feilet ved forkasting av klage: ${error}`),
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: getGetDraftsQueryKey(fiksDigisosId) });
             navigerTilSoknad();
         },
     });
@@ -203,6 +196,7 @@ const KlageForm = ({
                     {aktivtSteg === 2 && (
                         <StegOppsummering
                             fiksDigisosId={fiksDigisosId}
+                            vedtakId={vedtakId}
                             klageId={klageId}
                             isLoading={sendDraftMutation.isPending || isSending}
                             isError={

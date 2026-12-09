@@ -23,6 +23,7 @@ test.describe("Vedtak functionality", () => {
         // Create two vedtak with different dates - oldest first, newest last
         const olderVedtak: VedtakDto = {
             kanKlage: true,
+            hasKlageUtkast: false,
             id: "vedtak-1",
             utfall: "INNVILGET",
             vedtaksFilUrl: "/vedtak/1.pdf",
@@ -31,6 +32,7 @@ test.describe("Vedtak functionality", () => {
 
         const newerVedtak: VedtakDto = {
             kanKlage: true,
+            hasKlageUtkast: false,
             id: "vedtak-2",
             utfall: "DELVIS_INNVILGET",
             vedtaksFilUrl: "/vedtak/2.pdf",
@@ -73,6 +75,7 @@ test.describe("Vedtak functionality", () => {
 
         const olderVedtak: VedtakDto = {
             kanKlage: true,
+            hasKlageUtkast: false,
             id: "vedtak-1",
             utfall: "INNVILGET",
             vedtaksFilUrl: "/vedtak/1.pdf",
@@ -81,6 +84,7 @@ test.describe("Vedtak functionality", () => {
 
         const newerVedtak: VedtakDto = {
             kanKlage: true,
+            hasKlageUtkast: false,
             id: "vedtak-2",
             utfall: "AVSLATT",
             vedtaksFilUrl: "/vedtak/2.pdf",
@@ -124,6 +128,7 @@ test.describe("Vedtak functionality", () => {
 
         const singleVedtak: VedtakDto = {
             kanKlage: true,
+            hasKlageUtkast: false,
             id: "vedtak-1",
             utfall: "INNVILGET",
             vedtaksFilUrl: "/vedtak/1.pdf",
@@ -157,6 +162,7 @@ test.describe("Vedtak functionality", () => {
         // Create three vedtak with different dates
         const oldestVedtak: VedtakDto = {
             kanKlage: true,
+            hasKlageUtkast: false,
             id: "vedtak-1",
             utfall: "INNVILGET",
             vedtaksFilUrl: "/vedtak/1.pdf",
@@ -165,6 +171,7 @@ test.describe("Vedtak functionality", () => {
 
         const middleVedtak: VedtakDto = {
             kanKlage: true,
+            hasKlageUtkast: false,
             id: "vedtak-2",
             utfall: "DELVIS_INNVILGET",
             vedtaksFilUrl: "/vedtak/2.pdf",
@@ -173,6 +180,7 @@ test.describe("Vedtak functionality", () => {
 
         const newestVedtak: VedtakDto = {
             kanKlage: true,
+            hasKlageUtkast: false,
             id: "vedtak-3",
             utfall: "AVSLATT",
             vedtaksFilUrl: "/vedtak/3.pdf",
@@ -250,12 +258,16 @@ test.describe("Vedtak functionality", () => {
                             utfall: "INNVILGET",
                             vedtaksFilUrl: "/vedtak/1.pdf",
                             dato: "2025-11-20",
+                            kanKlage: false,
+                            hasKlageUtkast: false,
                         },
                         {
                             id: "vedtak-2",
                             utfall: "AVSLATT",
                             vedtaksFilUrl: "/vedtak/2.pdf",
                             dato: "2025-11-25",
+                            kanKlage: false,
+                            hasKlageUtkast: false,
                         },
                     ],
                 },

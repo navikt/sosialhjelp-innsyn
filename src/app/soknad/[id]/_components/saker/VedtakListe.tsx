@@ -1,4 +1,4 @@
-import { KlageRef, KlageUtkastRef, VedtakDto } from "@generated/model";
+import { KlageRef, VedtakDto } from "@generated/model";
 
 import ExpandableList from "@components/showmore/ExpandableList";
 import VedtakPanel from "./VedtakPanel";
@@ -6,13 +6,12 @@ import VedtakPanel from "./VedtakPanel";
 interface Props {
     vedtak: VedtakDto[];
     klager?: KlageRef[];
-    utkast?: KlageUtkastRef[];
     id: string;
     labelledById: string;
     showMoreSuffix: string;
 }
 
-const VedtakListe = ({ vedtak, klager, utkast, id, labelledById, showMoreSuffix }: Props) => {
+const VedtakListe = ({ vedtak, klager, id, labelledById, showMoreSuffix }: Props) => {
     if (!vedtak.length) {
         return null;
     }
@@ -32,7 +31,6 @@ const VedtakListe = ({ vedtak, klager, utkast, id, labelledById, showMoreSuffix 
                     <VedtakPanel
                         vedtak={enkeltvedtak}
                         innsendtKlage={klager?.find((klage) => klage.vedtakId === enkeltvedtak.id)}
-                        utkast={utkast?.find((u) => u.vedtakId === enkeltvedtak.id)}
                     />
                 </li>
             )}

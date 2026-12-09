@@ -67,10 +67,14 @@ const getE2eServer = (): SetupServer => {
             http.get("*/api/v1/innsyn/*/klage/tilgjengelig", async () => HttpResponse.json({ kanSendeKlage: true })),
 
             http.get("*/api/v1/innsyn/*/klage/utkast", async () => HttpResponse.json([])),
-            http.post("*/api/v1/innsyn/*/klage/*/utkast", async ({ params }) =>
+            http.get(
+                "*/api/v1/innsyn/:fiksDigisosId/:vedtakId/klage",
+                async () => new HttpResponse(null, { status: 404 })
+            ),
+            http.post("*/api/v1/innsyn/:fiksDigisosId/klage/:vedtakId/utkast", async ({ params }) =>
                 HttpResponse.json({
-                    klageId: params[1],
-                    vedtakId: "vedtak-1",
+                    klageId: "klage-1",
+                    vedtakId: params.vedtakId,
                     opprettet: "2025-11-21T10:00:00Z",
                     begrunnelse: "",
                     opplastedeVedlegg: [],

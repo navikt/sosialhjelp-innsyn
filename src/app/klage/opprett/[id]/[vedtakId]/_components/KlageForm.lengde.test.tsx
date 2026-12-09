@@ -9,8 +9,8 @@ import nn from "../../../../../../../messages/nn.json";
 import en from "../../../../../../../messages/en.json";
 import { server } from "../../../../../../mocks/server";
 import {
-    getGetDraftMockHandler,
-    getGetDraftResponseMock,
+    getGetOrCreateDraftMockHandler,
+    getGetOrCreateDraftResponseMock,
     getUpdateBegrunnelseMockHandler,
 } from "@generated/klage-controller/klage-controller.msw";
 import KlageForm from "./KlageForm";
@@ -36,7 +36,10 @@ vi.mock("@components/filopplasting/FileSelectNew", () => ({ default: () => null 
 
 describe("KlageForm tekstlengde", () => {
     beforeEach(() => {
-        server.use(getUpdateBegrunnelseMockHandler(), getGetDraftMockHandler());
+        server.use(
+            getUpdateBegrunnelseMockHandler(),
+            getGetOrCreateDraftMockHandler(getGetOrCreateDraftResponseMock({ klageId: "klage-1" }))
+        );
     });
 
     it("oppdaterer skjemaverdien og tegntelleren og lagrer automatisk ved skriving", async () => {
@@ -113,13 +116,13 @@ describe("KlageForm tekstlengde", () => {
             getUpdateBegrunnelseMockHandler(async ({ request }: { request: Request }) => {
                 saved(await request.json());
             }),
-            getGetDraftMockHandler(() => {
+            getGetOrCreateDraftMockHandler(() => {
                 expect(saved).toHaveBeenLastCalledWith({
                     klageId: "klage-1",
                     vedtakId: "vedtak-1",
                     tekst: "Min begrunnelse",
                 });
-                return getGetDraftResponseMock({ begrunnelse: "Min begrunnelse" });
+                return getGetOrCreateDraftResponseMock({ klageId: "klage-1", begrunnelse: "Min begrunnelse" });
             })
         );
         render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);

@@ -69,7 +69,14 @@ test.describe("Vilkår", () => {
                 {
                     status: "FERDIGBEHANDLET",
                     vedtak: [
-                        { id: "123", utfall: "INNVILGET", dato: new Date().toISOString(), vedtaksFilUrl: "abc.com" },
+                        {
+                            id: "123",
+                            utfall: "INNVILGET",
+                            dato: new Date().toISOString(),
+                            vedtaksFilUrl: "abc.com",
+                            kanKlage: false,
+                            hasKlageUtkast: false,
+                        },
                     ],
                     utfallVedtak: "INNVILGET",
                     tittel: "Søknad",
@@ -100,7 +107,14 @@ test.describe("Vilkår", () => {
                 {
                     status: "FERDIGBEHANDLET",
                     vedtak: [
-                        { id: "123", utfall: "INNVILGET", dato: new Date().toISOString(), vedtaksFilUrl: "abc.com" },
+                        {
+                            id: "123",
+                            utfall: "INNVILGET",
+                            dato: new Date().toISOString(),
+                            vedtaksFilUrl: "abc.com",
+                            kanKlage: false,
+                            hasKlageUtkast: false,
+                        },
                     ],
                     utfallVedtak: "INNVILGET",
                     tittel: "Søknad",

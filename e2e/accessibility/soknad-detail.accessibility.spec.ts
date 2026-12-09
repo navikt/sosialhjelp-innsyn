@@ -111,7 +111,16 @@ test.describe("Soknad detail page accessibility", () => {
                 tittel: "Sak 2 om nødhjelp",
                 referanse: "9824",
                 skalViseVedtakInfoPanel: false,
-                vedtak: [{ utfall: "INNVILGET", id: "879324", vedtaksFilUrl: "/abc" }],
+                vedtak: [
+                    {
+                        utfall: "INNVILGET",
+                        id: "879324",
+                        vedtaksFilUrl: "/abc",
+                        dato: "2025-11-20",
+                        kanKlage: false,
+                        hasKlageUtkast: false,
+                    },
+                ],
                 utfallVedtak: "INNVILGET",
                 vedtaksfilUrlList: [{ url: "/abc", id: "879324" }],
             },
