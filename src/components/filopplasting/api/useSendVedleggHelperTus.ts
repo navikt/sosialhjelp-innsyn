@@ -11,7 +11,7 @@ import { SubmissionError, submitUpload } from "./submitUpload";
 import { Metadata } from "../types";
 import { getQueryKeysForInvalidation } from "./queryKeys";
 
-const useSendVedleggHelperTus = (metadata: Required<Metadata>, onSuccess: () => void) => {
+const useSendVedleggHelperTus = (metadata: Metadata, onSuccess: () => void) => {
     const queryClient = useQueryClient();
     const { id: fiksDigisosId } = useParams<{ id: string }>();
     const {
@@ -39,9 +39,9 @@ const useSendVedleggHelperTus = (metadata: Required<Metadata>, onSuccess: () => 
             queryClient.setQueryData<GetOppgaverBetaQueryResult>(getGetOppgaverBetaQueryKey(fiksDigisosId), (prev) => {
                 return prev?.map((oppgave) => {
                     if (
-                        oppgave.hendelsereferanse === metadata.hendelsereferanse &&
+                        (oppgave.hendelsereferanse ?? null) === (metadata.hendelsereferanse ?? null) &&
                         oppgave.dokumenttype === metadata.type &&
-                        oppgave.tilleggsinformasjon === metadata.tilleggsinfo
+                        (oppgave.tilleggsinformasjon ?? null) === (metadata.tilleggsinfo ?? null)
                     ) {
                         return {
                             ...oppgave,
@@ -56,7 +56,10 @@ const useSendVedleggHelperTus = (metadata: Required<Metadata>, onSuccess: () => 
                 getGetDokumentasjonkravBetaQueryKey(fiksDigisosId),
                 (prev) => {
                     return prev?.map((dokumentasjonkrav) => {
-                        if (dokumentasjonkrav.dokumentasjonkravReferanse === metadata.hendelsereferanse) {
+                        if (
+                            dokumentasjonkrav.dokumentasjonkravReferanse != null &&
+                            dokumentasjonkrav.dokumentasjonkravReferanse === metadata.hendelsereferanse
+                        ) {
                             return {
                                 ...dokumentasjonkrav,
                                 erLastetOpp: true,

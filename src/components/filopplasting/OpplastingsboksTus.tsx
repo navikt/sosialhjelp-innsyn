@@ -49,10 +49,10 @@ const OpplastingsboksTus = ({ metadata, label, description, tag, completed, uplo
         {
             dokumentKontekst: metadata.dokumentKontekst,
             type: metadata.type,
-            hendelsereferanse: metadata.hendelsereferanse ?? "",
+            hendelsereferanse: metadata.hendelsereferanse ?? null,
             hendelsetype: metadata.hendelsetype ?? "bruker",
-            tilleggsinfo: metadata.tilleggsinfo ?? "annet",
-            innsendelsesfrist: "",
+            tilleggsinfo: metadata.tilleggsinfo ?? null,
+            innsendelsesfrist: metadata.innsendelsesfrist ?? null,
         },
         async () => {
             umamiCustomTrack("opplasting fullført", {
