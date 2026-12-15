@@ -3,10 +3,10 @@
     "info": { "title": "OpenAPI definition", "version": "v0" },
     "servers": [{ "url": "http://localhost:8080/sosialhjelp/innsyn-api", "description": "Generated server url" }],
     "paths": {
-        "/api/v1/innsyn/{fiksDigisosId}/klage/{vedtakId}/utkast": {
-            "post": {
+        "/api/v1/innsyn/{fiksDigisosId}/{vedtakId}/klage/utkast": {
+            "get": {
                 "tags": ["klage-controller"],
-                "operationId": "getOrCreateDraft",
+                "operationId": "getDraft",
                 "parameters": [
                     {
                         "name": "fiksDigisosId",
@@ -23,9 +23,52 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
-                        "content": { "*/*": { "schema": { "$ref": "#/components/schemas/KlageUtkastDto" } } }
+                        "description": "Klageutkast for vedtaket",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "oneOf": [{ "$ref": "#/components/schemas/KlageUtkastDto" }, { "type": "null" }]
+                                }
+                            }
+                        }
                     }
+                }
+            },
+            "put": {
+                "tags": ["klage-controller"],
+                "operationId": "upsertDraft",
+                "parameters": [
+                    {
+                        "name": "fiksDigisosId",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    },
+                    {
+                        "name": "vedtakId",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string", "format": "uuid" }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": { "schema": { "$ref": "#/components/schemas/KlageUtkastInput" } }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Klageutkast oppdatert",
+                        "content": { "*/*": { "schema": { "$ref": "#/components/schemas/KlageUtkastDto" } } }
+                    },
+                    "201": {
+                        "description": "Klageutkast opprettet",
+                        "content": { "*/*": { "schema": { "$ref": "#/components/schemas/KlageUtkastDto" } } }
+                    },
+                    "400": { "description": "Ugyldig klageinnhold" },
+                    "409": { "description": "KLAGE_SUBMITTED" },
+                    "422": { "description": "Vedtaket kan ikke påklages eller klagefristen er utløpt" }
                 }
             }
         },
@@ -69,36 +112,6 @@
                     }
                 ],
                 "responses": { "200": { "description": "OK", "content": {} } }
-            }
-        },
-        "/api/v1/innsyn/{fiksDigisosId}/klage/{klageId}/begrunnelse/oppdater": {
-            "post": {
-                "tags": ["klage-controller"],
-                "operationId": "updateBegrunnelse",
-                "parameters": [
-                    {
-                        "name": "fiksDigisosId",
-                        "in": "path",
-                        "required": true,
-                        "schema": { "type": "string", "format": "uuid" }
-                    },
-                    {
-                        "name": "klageId",
-                        "in": "path",
-                        "required": true,
-                        "schema": { "type": "string", "format": "uuid" }
-                    }
-                ],
-                "requestBody": {
-                    "content": { "application/json": { "schema": { "$ref": "#/components/schemas/KlageInput" } } },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": { "*/*": { "schema": { "type": "string", "format": "date-time" } } }
-                    }
-                }
             }
         },
         "/api/v1/innsyn/{fiksDigisosId}/klage/send": {
@@ -629,6 +642,7 @@
     },
     "components": {
         "schemas": {
+            "KlageUtkastInput": { "type": "object", "properties": { "begrunnelse": { "type": ["string", "null"] } } },
             "KlageUtkastDto": {
                 "type": "object",
                 "properties": {

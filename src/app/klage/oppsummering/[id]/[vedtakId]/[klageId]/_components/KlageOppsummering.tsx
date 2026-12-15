@@ -4,39 +4,40 @@ import { ArrowLeftIcon, PaperplaneIcon } from "@navikt/aksel-icons";
 import { BodyShort, Button, FormSummary, GuidePanel, HStack, Link, LocalAlert, VStack } from "@navikt/ds-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { parseISO } from "date-fns";
-import { useQuery } from "@tanstack/react-query";
-import { getOrCreateDraft } from "@generated/klage-controller/klage-controller";
+import { useGetDraftSuspense } from "@generated/klage-controller/klage-controller";
+import NextLink from "next/link";
 import useIsMobile from "@utils/useIsMobile";
 import { browserEnv } from "@config/env";
-import { useKlageFormContext } from "../KlageFormContext";
+import { useKlageVedlegg } from "../../../../../opprett/[id]/[vedtakId]/_hooks/useKlageVedlegg";
+import { useSendDraftMutation } from "../_hooks/useSendDraftMutation";
 
-const StegOppsummering = () => {
-    const {
-        fiksDigisosId,
-        vedtakId,
-        klageId,
-        isSending,
-        sendingFeilet,
-        lagringFeilet,
-        ikkeTilgjengelig,
-        klagefristUtlopt,
-        onTilbake,
-        vedlegg: { completeUploads: uploads },
-        navKontor,
-        soknadSendt,
-        vedtakMottatt,
-    } = useKlageFormContext();
-    const draft = useQuery({
-        queryKey: ["klageUtkastOppsummering", fiksDigisosId, vedtakId, klageId],
-        queryFn: async () => {
-            const utkast = await getOrCreateDraft(fiksDigisosId, vedtakId);
-            if (utkast.klageId !== klageId) throw new Error("Klageutkastet er endret");
-            return utkast;
-        },
-        staleTime: 0,
-        gcTime: 0,
-        refetchOnMount: "always",
-    });
+interface Props {
+    fiksDigisosId: string;
+    vedtakId: string;
+    klageId: string;
+    navKontor?: string | null;
+    soknadSendt?: string | null;
+    vedtakMottatt: string;
+}
+
+const KlageOppsummering = ({ fiksDigisosId, vedtakId, klageId, navKontor, soknadSendt, vedtakMottatt }: Props) => {
+    const { data, isError: utkastFeilet } = useGetDraftSuspense(fiksDigisosId, vedtakId);
+    const utkast = data?.klageId === klageId ? data : null;
+    const vedlegg = useKlageVedlegg(utkast?.klageId);
+    const { send, isPending, isError, ikkeTilgjengelig, klagefristUtlopt, ugyldigInnhold, kanIkkePaklages } =
+        useSendDraftMutation({ fiksDigisosId, vedtakId, klageId });
+    const redigerUrl = `/klage/opprett/${fiksDigisosId}/${vedtakId}`;
+    const filer = vedlegg.completeUploads.flatMap(({ id, url, finalFilename, originalFilename }) =>
+        url
+            ? [
+                  {
+                      id,
+                      url: `${browserEnv.NEXT_PUBLIC_BASE_PATH}/api/upload-api${url}`,
+                      filnavn: finalFilename ?? originalFilename,
+                  },
+              ]
+            : []
+    );
     const t = useTranslations("KlageForm");
     const locale = useLocale();
     const localeSuffix = locale === "nb" ? "" : `/${locale}`;
@@ -56,9 +57,9 @@ const StegOppsummering = () => {
                     <FormSummary.Answer>
                         <FormSummary.Label>{t("oppsummering.begrunnelse")}</FormSummary.Label>
                         <FormSummary.Value className="whitespace-pre-wrap">
-                            {draft.data?.begrunnelse?.trim().length ? (
-                                draft.data.begrunnelse
-                            ) : draft.isPending ? null : (
+                            {utkast?.begrunnelse?.trim().length ? (
+                                utkast.begrunnelse
+                            ) : (
                                 <BodyShort as="span" textColor="subtle">
                                     {t("ingenBegrunnelse")}
                                 </BodyShort>
@@ -68,20 +69,16 @@ const StegOppsummering = () => {
                     <FormSummary.Answer>
                         <FormSummary.Label>{t("oppsummering.vedlegg")}</FormSummary.Label>
                         <FormSummary.Value>
-                            {uploads.length === 0 ? (
+                            {filer.length === 0 ? (
                                 <BodyShort as="span" textColor="subtle">
                                     {t("ingenVedlegg")}
                                 </BodyShort>
                             ) : (
                                 <ul>
-                                    {uploads.map((upload) => (
-                                        <li key={upload.id}>
-                                            <Link
-                                                rel="noopener noreferrer"
-                                                target="_blank"
-                                                href={`${browserEnv.NEXT_PUBLIC_BASE_PATH}/api/upload-api${upload.url}`}
-                                            >
-                                                {upload.finalFilename ?? upload.originalFilename}
+                                    {filer.map(({ id, url, filnavn }) => (
+                                        <li key={id}>
+                                            <Link rel="noopener noreferrer" target="_blank" href={url}>
+                                                {filnavn}
                                             </Link>
                                         </li>
                                     ))}
@@ -116,32 +113,40 @@ const StegOppsummering = () => {
             </FormSummary>
             <VStack gap="space-8">
                 <HStack gap="space-16">
-                    <Button
-                        onClick={onTilbake}
-                        type="button"
-                        className="mb-4"
-                        variant="secondary"
-                        disabled={isSending}
-                        icon={<ArrowLeftIcon aria-hidden />}
-                        iconPosition="left"
+                    <Link
+                        as={NextLink}
+                        href={redigerUrl}
+                        aria-disabled={isPending}
+                        onClick={(event) => {
+                            if (isPending) event.preventDefault();
+                        }}
                     >
+                        <ArrowLeftIcon aria-hidden />
                         {t("tilbakeKnapp")}
-                    </Button>
+                    </Link>
                     <Button
-                        loading={isSending}
-                        disabled={!draft.isSuccess}
-                        type="submit"
-                        className="mb-4"
+                        loading={isPending}
+                        disabled={
+                            isPending ||
+                            !utkast ||
+                            utkastFeilet ||
+                            !vedlegg.vedleggKlare ||
+                            (!utkast.begrunnelse?.trim() && !filer.length)
+                        }
+                        type="button"
+                        onClick={send}
                         icon={<PaperplaneIcon aria-hidden />}
                         iconPosition="right"
                     >
                         {t("sendKlage")}
                     </Button>
                 </HStack>
-                {ikkeTilgjengelig && (
+                {(ikkeTilgjengelig || kanIkkePaklages) && (
                     <LocalAlert status="warning">
                         <LocalAlert.Header>
-                            <LocalAlert.Title as="h2">{t("ikkeTilgjengelig")}</LocalAlert.Title>
+                            <LocalAlert.Title as="h2">
+                                {t(kanIkkePaklages ? "kanIkkePaklages" : "ikkeTilgjengelig")}
+                            </LocalAlert.Title>
                         </LocalAlert.Header>
                     </LocalAlert>
                 )}
@@ -166,7 +171,22 @@ const StegOppsummering = () => {
                         </LocalAlert.Content>
                     </LocalAlert>
                 )}
-                {(lagringFeilet || sendingFeilet || draft.isError) && (
+                {(!vedlegg.vedleggKlare || ugyldigInnhold) && (
+                    <LocalAlert status="warning">
+                        <LocalAlert.Header>
+                            <LocalAlert.Title as="h2">
+                                {t(
+                                    ugyldigInnhold
+                                        ? "ugyldigInnhold"
+                                        : vedlegg.vedleggHarFeil
+                                          ? "vedleggHarFeil"
+                                          : "vedleggLaster"
+                                )}
+                            </LocalAlert.Title>
+                        </LocalAlert.Header>
+                    </LocalAlert>
+                )}
+                {(isError || utkastFeilet || !utkast) && (
                     <LocalAlert status="error">
                         <LocalAlert.Header>
                             <LocalAlert.Title as="h2">{t("sendingFeilet")}</LocalAlert.Title>
@@ -178,4 +198,4 @@ const StegOppsummering = () => {
     );
 };
 
-export default StegOppsummering;
+export default KlageOppsummering;

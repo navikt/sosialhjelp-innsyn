@@ -7,36 +7,43 @@ import { browserEnv } from "@config/env";
 import { getTusUploader, type UploadTarget } from "./utils/tusUploader";
 import { useState } from "react";
 
+export type UploadDestination = { contextId: string; target: UploadTarget };
+
 export const useDocumentUpload = ({
     contextId,
     onUploadRemoved,
     onUploadsAdded,
     onSelect,
     target,
+    prepareUpload,
 }: {
     contextId: string;
-    onUploadRemoved: (correlationId: string) => void;
+    onUploadRemoved: (id: string) => void;
     onUploadsAdded: (uploads: UploadState[]) => void;
     onSelect?: (files: FileObject[]) => void;
-    target: UploadTarget;
+    target?: UploadTarget;
+    prepareUpload?: () => UploadDestination | Promise<UploadDestination>;
 }) => {
     const [folderDropError, setFolderDropError] = useState(false);
 
-    const startUpload = (files: FileObject[]): number => {
+    const startUpload = async (files: FileObject[]): Promise<number> => {
         const [folders, validFiles] = R.partition(files, (f) => isFolder(f));
 
         setFolderDropError(folders.length > 0);
 
         if (validFiles.length === 0) return 0;
 
+        const destination = prepareUpload ? await prepareUpload() : { contextId, target };
+        if (!destination.target) return 0;
+        const { contextId: uploadContextId, target: uploadTarget } = destination;
         onSelect?.(validFiles);
 
         const optimisticUploads: UploadState[] = validFiles.map((file: FileObject) => {
             const correlationId = crypto.randomUUID();
             const upload = getTusUploader({
-                contextId,
+                contextId: uploadContextId,
                 file,
-                target,
+                target: uploadTarget,
                 correlationId,
             });
             upload.start();
@@ -57,7 +64,7 @@ export const useDocumentUpload = ({
     const terminateUpload = async (tusUploadId: string, correlationId?: string, beforeRemove?: () => void) => {
         await Upload.terminate(`${browserEnv.NEXT_PUBLIC_UPLOAD_API_BASE}/tus/files/${tusUploadId}`);
         beforeRemove?.();
-        if (correlationId) onUploadRemoved(correlationId);
+        onUploadRemoved(correlationId ?? tusUploadId);
     };
 
     return { startUpload, terminateUpload, folderDropError };

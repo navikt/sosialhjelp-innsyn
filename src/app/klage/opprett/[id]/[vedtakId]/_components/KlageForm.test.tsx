@@ -1,246 +1,261 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { http, HttpResponse } from "msw";
-import type { DocumentState, UploadState, useDocumentState } from "@components/filopplasting/api/useDocumentState";
+import { beforeEach, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@test/test-utils";
 import userEvent from "@testing-library/user-event";
-import { NavigationGuardProvider } from "next-navigation-guard";
-import type { ReactElement } from "react";
-
-import { queryClient, screen, waitFor, render as renderWithProviders } from "@test/test-utils";
-import { getHentKlagerQueryKey } from "@generated/klage-controller/klage-controller";
-import { getDeleteDraftMockHandler, getSendDraftMockHandler } from "@generated/klage-controller/klage-controller.msw";
-import { getHentHendelserBetaQueryKey } from "@generated/hendelse-controller/hendelse-controller";
+import { http, HttpResponse } from "msw";
+import { Suspense } from "react";
+import type { DocumentState } from "@components/filopplasting/api/useDocumentState";
+import { getDeleteDraftMockHandler, getUpsertDraftMockHandler } from "@generated/klage-controller/klage-controller.msw";
+import type { KlageUtkastDto, KlageUtkastInput } from "@generated/model";
 import { server } from "../../../../../../mocks/server";
-
 import KlageForm from "./KlageForm";
-
-const render = (ui: ReactElement) => renderWithProviders(<NavigationGuardProvider>{ui}</NavigationGuardProvider>);
 
 const mocks = vi.hoisted(() => ({
     push: vi.fn(),
     replace: vi.fn(),
-    deleteSubmission: vi.fn(),
-    docState: {} as DocumentState,
+    startUpload: vi.fn(),
+    getTusUploader: vi.fn(),
+    onUpdate: undefined as ((state: Partial<DocumentState>) => void) | undefined,
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: mocks.replace, push: mocks.push }) }));
-vi.mock("@navikt/next-logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
-vi.mock("@components/filopplasting/api/deleteSubmission", () => ({ deleteSubmission: mocks.deleteSubmission }));
-vi.mock("@components/filopplasting/api/useDocumentState", () => ({
-    useDocumentState: () =>
-        ({
-            state: mocks.docState,
-            addUploads: vi.fn(),
-            removeUpload: vi.fn(),
-            allFilesUploaded: true,
-            allValidated: true,
-            hasFormErrors: false,
-        }) satisfies Partial<ReturnType<typeof useDocumentState>>,
+vi.mock("next/navigation", () => ({
+    useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
+    useParams: () => ({ id: "soknad-1" }),
 }));
-vi.mock("./steg/StegBegrunnelse", async () => {
-    const { useKlageFormContext } = await import("./KlageFormContext");
-    return {
-        default: function MockStegBegrunnelse() {
-            const { onGaVidere, onForkastKlage } = useKlageFormContext();
-            return (
-                <>
-                    <button type="button" onClick={onGaVidere}>
-                        Neste
-                    </button>
-                    <button type="button" onClick={onForkastKlage}>
-                        forkast
-                    </button>
-                </>
-            );
-        },
-    };
-});
-vi.mock("./steg/StegOppsummering", async () => {
-    const { useKlageFormContext } = await import("./KlageFormContext");
-    return {
-        default: function MockStegOppsummering() {
-            const { lagringFeilet, sendingFeilet, ikkeTilgjengelig } = useKlageFormContext();
-            return (
-                <>
-                    <button type="submit">Send klage</button>
-                    {(lagringFeilet || sendingFeilet) && <p role="alert">Sending feilet</p>}
-                    {ikkeTilgjengelig && <p role="alert">Klage er ikke tilgjengelig</p>}
-                </>
-            );
-        },
-    };
-});
+vi.mock("@components/filopplasting/api/openEventChannel", () => ({
+    eventstreamUrl: () => "/status",
+    openEventChannel: (_url: string, onUpdate: typeof mocks.onUpdate) => {
+        mocks.onUpdate = onUpdate;
+        return () => {};
+    },
+}));
+vi.mock("@components/filopplasting/utils/tusUploader", () => ({ getTusUploader: mocks.getTusUploader }));
 
-const historyKey = getHentHendelserBetaQueryKey("soknad-1");
-const complaintsKey = getHentKlagerQueryKey("soknad-1");
-const otherHistoryKey = getHentHendelserBetaQueryKey("soknad-2");
-
-const completeUpload: UploadState = {
-    id: "upload-1",
-    filId: "fil-1",
-    originalFilename: "fil.pdf",
-    status: "COMPLETE",
-    converted: false,
+const utkastUrl = "*/api/v1/innsyn/soknad-1/vedtak-1/klage/utkast";
+const utkast: KlageUtkastDto = {
+    klageId: "klage-fra-api",
+    vedtakId: "vedtak-1",
+    opprettet: "2025-01-02T10:00:00Z",
+    sistOppdatert: "2025-01-02T10:00:00Z",
+    opplastedeVedlegg: [],
 };
 
-const renderForm = () =>
-    render(<KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" klageId="klage-1" vedtakMottatt="2025-01-01" />);
-
-const submitComplaint = async () => {
-    const user = userEvent.setup();
-    renderForm();
-    await user.click(screen.getByRole("button", { name: "Neste" }));
-    await user.click(await screen.findByRole("button", { name: "Send klage" }));
-};
+const put = vi.fn<(data: KlageUtkastInput) => Promise<KlageUtkastDto>>();
 
 beforeEach(() => {
     vi.clearAllMocks();
-    mocks.docState = { submissionId: "submission-9", uploads: [completeUpload] };
-    mocks.deleteSubmission.mockResolvedValue(undefined);
+    put.mockReset();
+    put.mockImplementation(async (data) => ({ ...utkast, ...data }));
+    mocks.getTusUploader.mockReturnValue({ start: mocks.startUpload });
+    mocks.onUpdate = undefined;
+    server.use(
+        http.get(utkastUrl, () => HttpResponse.json(null)),
+        getUpsertDraftMockHandler(async ({ request }) => put((await request.json()) as KlageUtkastInput))
+    );
 });
 
-describe("KlageForm innsending", () => {
-    beforeEach(() => {
-        queryClient.setQueryData(historyKey, []);
-        queryClient.setQueryData(complaintsKey, []);
-        queryClient.setQueryData(otherHistoryKey, []);
-    });
+const openForm = async () => {
+    const { container } = render(
+        <Suspense fallback={null}>
+            <KlageForm fiksDigisosId="soknad-1" vedtakId="vedtak-1" vedtakMottatt="2025-01-01" />
+        </Suspense>
+    );
+    const textbox = await screen.findByRole("textbox");
+    return {
+        textbox,
+        fileInput: container.querySelector<HTMLInputElement>('input[type="file"]')!,
+        user: userEvent.setup(),
+    };
+};
 
-    it("invalidates complaints and history for the application after successful submission", async () => {
-        server.use(getSendDraftMockHandler());
+it("writes only on blur and skips unchanged text after the first save", async () => {
+    const { textbox, user } = await openForm();
+    await user.type(textbox, "Første tekst");
+    expect(put).not.toHaveBeenCalled();
+    await user.tab();
+    await screen.findByText(/Sist lagret:/);
+    expect(put.mock.calls).toEqual([[{ begrunnelse: "Første tekst" }]]);
 
-        await submitComplaint();
-
-        await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/klage/kvittering/soknad-1/klage-1"));
-        expect(queryClient.getQueryState(historyKey)?.isInvalidated).toBe(true);
-        expect(queryClient.getQueryState(complaintsKey)?.isInvalidated).toBe(true);
-        expect(queryClient.getQueryState(otherHistoryKey)?.isInvalidated).toBe(false);
-    });
-
-    it("does not invalidate queries or navigate when submission fails", async () => {
-        server.use(
-            http.post("*/api/v1/innsyn/soknad-1/klage/klage-1/send", () =>
-                HttpResponse.json({ error: "Sending feilet" }, { status: 500 })
-            )
-        );
-        await submitComplaint();
-
-        expect(await screen.findByRole("alert")).toHaveTextContent("Sending feilet");
-        expect(queryClient.getQueryState(historyKey)?.isInvalidated).toBe(false);
-        expect(queryClient.getQueryState(complaintsKey)?.isInvalidated).toBe(false);
-        expect(mocks.push).not.toHaveBeenCalled();
-        expect(mocks.replace).not.toHaveBeenCalled();
-    });
-
-    it("shows the unavailable warning when the decision becomes ineligible", async () => {
-        server.use(
-            http.post("*/api/v1/innsyn/soknad-1/klage/klage-1/send", () =>
-                HttpResponse.json({ type: "klage_ikke_tilgjengelig" }, { status: 403 })
-            )
-        );
-        await submitComplaint();
-        expect(await screen.findByRole("alert")).toHaveTextContent("Klage er ikke tilgjengelig");
-        expect(mocks.push).not.toHaveBeenCalled();
-    });
+    await user.click(textbox);
+    await user.tab();
+    await user.type(textbox, " med tillegg");
+    await user.tab();
+    await waitFor(() =>
+        expect(put.mock.calls).toEqual([
+            [{ begrunnelse: "Første tekst" }],
+            [{ begrunnelse: "Første tekst med tillegg" }],
+        ])
+    );
 });
 
-describe("KlageForm forkast", () => {
-    beforeEach(() => {
-        server.use(getDeleteDraftMockHandler());
+it("waits for the save before continuing with the returned klageId", async () => {
+    const response = Promise.withResolvers<KlageUtkastDto>();
+    put.mockReturnValue(response.promise);
+    const { textbox, user } = await openForm();
+    await user.type(textbox, "Begrunnelse");
+    const button = screen.getByRole("button", { name: "Se oppsummering" });
+    await user.click(button);
+
+    await waitFor(() => expect(put).toHaveBeenCalledOnce());
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(button).toBeDisabled();
+    response.resolve({ ...utkast, begrunnelse: "Begrunnelse" });
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/klage/oppsummering/soknad-1/vedtak-1/klage-fra-api"));
+    expect(put).toHaveBeenCalledOnce();
+});
+
+it("queues a second blur save behind the first so the latest text wins", async () => {
+    const response = Promise.withResolvers<KlageUtkastDto>();
+    put.mockReturnValueOnce(response.promise);
+    const { textbox } = await openForm();
+    fireEvent.change(textbox, { target: { value: "Første tekst" } });
+    fireEvent.blur(textbox);
+    await waitFor(() => expect(put).toHaveBeenCalledOnce());
+
+    fireEvent.change(textbox, { target: { value: "Ny tekst" } });
+    fireEvent.blur(textbox);
+    expect(put).toHaveBeenCalledOnce();
+    response.resolve({ ...utkast, begrunnelse: "Første tekst" });
+    await waitFor(() =>
+        expect(put.mock.calls).toEqual([[{ begrunnelse: "Første tekst" }], [{ begrunnelse: "Ny tekst" }]])
+    );
+});
+
+it("does not start an upload if the first draft save fails", async () => {
+    server.use(http.put(utkastUrl, () => new HttpResponse(null, { status: 422 })));
+    const { fileInput } = await openForm();
+    fireEvent.change(fileInput, {
+        target: { files: [new File(["test"], "vedlegg.pdf", { type: "application/pdf" })] },
     });
+    expect(await screen.findByText(/Du kan ikke klage på dette vedtaket digitalt/)).toBeVisible();
+    expect(mocks.startUpload).not.toHaveBeenCalled();
+});
 
-    it("keeps the complaint when the confirmation is dismissed", async () => {
-        const user = userEvent.setup();
-        renderForm();
-        await user.click(screen.getByText("forkast"));
-
-        const dialog = await screen.findByRole("dialog", { name: "Er du sikker på at du vil slette klagen?" });
-        expect(dialog).toBeVisible();
-        expect(dialog).toHaveAccessibleDescription("Hvis du sletter klagen, blir begrunnelsen og vedleggene slettet.");
-        await user.click(screen.getByRole("button", { name: "Behold klagen" }));
-
-        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-        expect(mocks.deleteSubmission).not.toHaveBeenCalled();
-        expect(mocks.replace).not.toHaveBeenCalled();
+it.each(["", "Tekst før vedlegg"])("creates a draft before uploading with text %j", async (text) => {
+    const response = Promise.withResolvers<KlageUtkastDto>();
+    put.mockReturnValue(response.promise);
+    const { fileInput, textbox, user } = await openForm();
+    if (!text) {
+        await user.click(screen.getByRole("button", { name: "Se oppsummering" }));
+        expect(await screen.findByText("For å fortsette må du skrive hvorfor du er uenig i vedtaket.")).toBeVisible();
+    }
+    if (text) await user.type(textbox, text);
+    fireEvent.change(fileInput, {
+        target: { files: [new File(["test"], "vedlegg.pdf", { type: "application/pdf" })] },
     });
+    await waitFor(() => expect(put).toHaveBeenCalledWith({ begrunnelse: text || null }));
+    expect(mocks.startUpload).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Se oppsummering" })).toBeDisabled();
+    response.resolve({ ...utkast, begrunnelse: text || null });
 
-    it("keeps the dialog open while deletion is in progress", async () => {
-        mocks.deleteSubmission.mockReturnValue(new Promise(() => {}));
-        const user = userEvent.setup();
-        renderForm();
-        await user.click(screen.getByText("forkast"));
-        await user.click(await screen.findByRole("button", { name: "Ja, slett klagen" }));
-
-        await waitFor(() => expect(screen.getByRole("button", { name: "Behold klagen" })).toBeDisabled());
-        await user.keyboard("{Escape}");
-        expect(screen.getByRole("dialog", { name: "Er du sikker på at du vil slette klagen?" })).toBeVisible();
-        expect(mocks.replace).not.toHaveBeenCalled();
-    });
-
-    it("deletes by submissionId, not klageId, then navigates to the soknad", async () => {
-        renderForm();
-        await userEvent.click(screen.getByText("forkast"));
-        await userEvent.click(await screen.findByRole("button", { name: "Ja, slett klagen" }));
-
-        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
-        expect(mocks.deleteSubmission).toHaveBeenCalledTimes(1);
-        expect(mocks.deleteSubmission.mock.calls[0][0]).toBe("submission-9");
-        const event = new Event("beforeunload", { cancelable: true });
-        window.dispatchEvent(event);
-        expect(event.defaultPrevented).toBe(false);
-    });
-
-    it("still navigates when the delete fails", async () => {
-        mocks.deleteSubmission.mockRejectedValue(new Error("boom"));
-        renderForm();
-        await userEvent.click(screen.getByText("forkast"));
-        await userEvent.click(await screen.findByRole("button", { name: "Ja, slett klagen" }));
-
-        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
-    });
-
-    it("deletes the draft in the backend before navigating", async () => {
-        let slettet = false;
-        server.use(
-            http.post("*/api/v1/innsyn/soknad-1/klage/klage-1/slett", () => {
-                slettet = true;
-                return new HttpResponse(null, { status: 200 });
+    await waitFor(() =>
+        expect(mocks.getTusUploader).toHaveBeenCalledWith(
+            expect.objectContaining({
+                contextId: utkast.klageId,
+                target: { type: "klage", klageId: utkast.klageId, navEksternRefId: utkast.klageId },
             })
-        );
-        renderForm();
-        await userEvent.click(screen.getByText("forkast"));
-        await userEvent.click(await screen.findByRole("button", { name: "Ja, slett klagen" }));
+        )
+    );
+    expect(mocks.startUpload).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Se oppsummering" })).toBeDisabled();
 
-        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
-        expect(slettet).toBe(true);
+    const [{ correlationId }] = mocks.getTusUploader.mock.lastCall!;
+    act(() =>
+        mocks.onUpdate?.({
+            submissionId: "submission-1",
+            uploads: [
+                {
+                    id: "tus-1",
+                    correlationId,
+                    filId: "fil-1",
+                    status: "COMPLETE",
+                    converted: false,
+                    originalFilename: "vedlegg.pdf",
+                    url: "/vedlegg.pdf",
+                },
+            ],
+        })
+    );
+    expect(screen.getByRole("button", { name: "Se oppsummering" })).toBeEnabled();
+    expect(screen.queryByText("For å fortsette må du skrive hvorfor du er uenig i vedtaket.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Se oppsummering" }));
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/klage/oppsummering/soknad-1/vedtak-1/klage-fra-api"));
+});
+
+it.each(["", "   "])("validates missing content on submit for text %j", async (text) => {
+    const { textbox, user } = await openForm();
+    expect(textbox).not.toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(textbox, { target: { value: text } });
+    const button = screen.getByRole("button", { name: "Se oppsummering" });
+    expect(button).toBeEnabled();
+    await user.click(button);
+    expect(await screen.findByText("For å fortsette må du skrive hvorfor du er uenig i vedtaket.")).toBeVisible();
+    expect(textbox).toHaveAttribute("aria-invalid", "true");
+    expect(put).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+});
+
+it("preserves the text on save failure and allows retrying", async () => {
+    server.use(http.put(utkastUrl, () => new HttpResponse(null, { status: 500 }), { once: true }));
+    const { textbox, user } = await openForm();
+    await user.type(textbox, "Begrunnelse");
+    await user.tab();
+    expect(await screen.findByText(/Vi klarte ikke å lagre klagen din/)).toBeVisible();
+    expect(textbox).toHaveValue("Begrunnelse");
+    expect(mocks.push).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Se oppsummering" }));
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledOnce());
+});
+
+it("blocks every action over the length limit and clears the error when the text is fixed", async () => {
+    const { textbox, fileInput, user } = await openForm();
+    fireEvent.change(textbox, { target: { value: "a".repeat(2001) } });
+    const melding = "Du kan skrive inn maks 2000 tegn";
+
+    await user.click(screen.getByRole("button", { name: "Se oppsummering" }));
+    expect(await screen.findByText(melding)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Avbryt" }));
+    fireEvent.change(fileInput, {
+        target: { files: [new File(["test"], "vedlegg.pdf", { type: "application/pdf" })] },
     });
+    expect(put).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(mocks.startUpload).not.toHaveBeenCalled();
 
-    it("keeps the dialog open and shows an error when deleting the draft fails, and allows retry", async () => {
-        server.use(
-            http.post("*/api/v1/innsyn/soknad-1/klage/klage-1/slett", () => new HttpResponse(null, { status: 500 }))
-        );
-        renderForm();
-        await userEvent.click(screen.getByText("forkast"));
-        await userEvent.click(await screen.findByRole("button", { name: "Ja, slett klagen" }));
+    fireEvent.change(textbox, { target: { value: "a".repeat(2000) } });
+    await waitFor(() => expect(screen.queryByText(melding)).not.toBeInTheDocument());
+});
 
-        expect(await screen.findByText(/Vi klarte ikke å slette klagen/)).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Ja, slett klagen" })).toBeInTheDocument();
-        expect(mocks.replace).not.toHaveBeenCalled();
+it("does not create a draft on open or when leaving without changes", async () => {
+    const { user } = await openForm();
+    await user.click(screen.getByRole("button", { name: "Avbryt" }));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
+    expect(put).not.toHaveBeenCalled();
+});
 
-        server.use(
-            http.post("*/api/v1/innsyn/soknad-1/klage/klage-1/slett", () => new HttpResponse(null, { status: 200 }))
-        );
-        await userEvent.click(screen.getByRole("button", { name: "Ja, slett klagen" }));
+it("saves the text before leaving", async () => {
+    const { textbox, user } = await openForm();
+    await user.type(textbox, "Tekst");
+    await user.click(screen.getByRole("button", { name: "Avbryt" }));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
+    expect(put.mock.calls).toEqual([[{ begrunnelse: "Tekst" }]]);
+});
 
-        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
-    });
-
-    it("deletes a text-only draft after confirmation", async () => {
-        mocks.docState = { submissionId: "submission-9", uploads: [] };
-        renderForm();
-        await userEvent.click(screen.getByText("forkast"));
-        await userEvent.click(await screen.findByRole("button", { name: "Ja, slett klagen" }));
-
-        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
-        expect(mocks.deleteSubmission).not.toHaveBeenCalled();
-    });
+it("deletes a confirmed draft before returning to the case", async () => {
+    const response = Promise.withResolvers<void>();
+    const slett = vi.fn(() => response.promise);
+    server.use(
+        http.get(utkastUrl, () => HttpResponse.json({ ...utkast, begrunnelse: "Lagret" })),
+        getDeleteDraftMockHandler(({ params }: { params: { klageId: string } }) => {
+            expect(params.klageId).toBe(utkast.klageId);
+            return slett();
+        })
+    );
+    const { user } = await openForm();
+    await user.click(screen.getByRole("button", { name: "Slett klagen" }));
+    await user.click(screen.getByRole("button", { name: "Ja, slett klagen" }));
+    await waitFor(() => expect(slett).toHaveBeenCalledOnce());
+    expect(mocks.replace).not.toHaveBeenCalled();
+    response.resolve();
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/soknad/soknad-1"));
 });

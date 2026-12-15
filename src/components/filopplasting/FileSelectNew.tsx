@@ -10,7 +10,7 @@ import FileUploadItem from "./FileUploadItem";
 import { FileSelectUpload } from "@components/filopplasting/FileSelectUpload";
 import { browserEnv } from "@config/env";
 import useSlowProcessingWarning from "@components/filopplasting/useSlowProcessingWarning";
-import { useDocumentUpload } from "./useDocumentUpload";
+import { useDocumentUpload, type UploadDestination } from "./useDocumentUpload";
 import { UploadTarget } from "./utils/tusUploader";
 
 // Venter til nettleseren har gitt fokus tilbake til «Velg filer» etter at filvelgeren lukkes.
@@ -28,12 +28,15 @@ interface Props {
     isPending?: boolean;
     docState: DocumentState;
     contextId: string;
-    target: UploadTarget;
     onSelect?: (files: FileObject[]) => void;
     onUploadsAdded: (uploads: UploadState[]) => void;
-    onUploadRemoved: (correlationId: string) => void;
+    onUploadRemoved: (id: string) => void;
     variant?: "normal" | "warning";
 }
+
+type UploadProps =
+    | { target: UploadTarget; prepareUpload?: never }
+    | { target?: never; prepareUpload: () => UploadDestination | Promise<UploadDestination> };
 
 const FileSelectNew = ({
     label,
@@ -43,12 +46,13 @@ const FileSelectNew = ({
     filesLabel,
     contextId,
     target,
+    prepareUpload,
     variant,
     onSelect,
     onUploadsAdded,
     onUploadRemoved,
     isPending,
-}: Props) => {
+}: Props & UploadProps) => {
     const t = useTranslations("Opplastingsboks");
     const statusId = useId();
     const listRef = useRef<HTMLUListElement>(null);
@@ -62,6 +66,7 @@ const FileSelectNew = ({
         onUploadsAdded,
         onSelect,
         target,
+        prepareUpload,
     });
 
     const hasPendingOrProcessing = docState.uploads?.some((u) => u.status === "PENDING" || u.status === "PROCESSING");
@@ -98,8 +103,8 @@ const FileSelectNew = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [announcement]);
 
-    const handleSelect = (files: FileObject[]) => {
-        const count = startUpload(files);
+    const handleSelect = async (files: FileObject[]) => {
+        const count = await startUpload(files).catch(() => 0);
         if (count === 0) return;
         clearTimeout(selectTimer.current);
         selectTimer.current = setTimeout(() => {

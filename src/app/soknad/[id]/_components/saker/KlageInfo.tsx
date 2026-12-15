@@ -97,7 +97,6 @@ const KlageInfo = ({ vedtakId, vedtaksdato, kanKlage, innsendtKlage }: Props) =>
                 </BodyLong>
                 <DigisosLinkCard
                     href={`/klage/opprett/${fiksDigisosId}/${vedtakId}`}
-                    prefetch={false}
                     dataColor="accent"
                     description={klagefristBeskrivelse}
                 >

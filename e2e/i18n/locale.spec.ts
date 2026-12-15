@@ -60,23 +60,14 @@ test("keeps complaint text when changing language", async ({ page, request, base
         navEnhetNavn: "NAV Oslo",
     };
     await msw.mockEndpoint("/api/v1/innsyn/test-id-1/sak/vedtak-1", mockSakData);
-    await msw.mockEndpoint(
-        "/api/v1/innsyn/test-id-1/klage/vedtak-1/utkast",
-        {
-            klageId: "klage-1",
-            vedtakId: "vedtak-1",
-            opprettet: "2025-11-21T10:00:00Z",
-            sistOppdatert: "2025-11-21T10:00:00Z",
-            begrunnelse: "",
-            opplastedeVedlegg: [],
-        },
-        "post"
-    );
-    await msw.mockEndpoint(
-        "/api/v1/innsyn/test-id-1/klage/klage-1/begrunnelse/oppdater",
-        "2025-11-21T10:00:00Z",
-        "post"
-    );
+    await msw.mockEndpoint("/api/v1/innsyn/test-id-1/vedtak-1/klage/utkast", {
+        klageId: "klage-1",
+        vedtakId: "vedtak-1",
+        opprettet: "2025-11-21T10:00:00Z",
+        sistOppdatert: "2025-11-21T10:00:00Z",
+        begrunnelse: "",
+        opplastedeVedlegg: [],
+    });
     await page.context().addCookies([
         {
             name: "decorator-language",

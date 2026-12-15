@@ -2,31 +2,27 @@ import { Heading, VStack } from "@navikt/ds-react";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import ClientBreadcrumbs from "@components/breadcrumbs/ClientBreadcrumbs";
-import { AuthenticatedFetchError } from "@api/ssr/authenticatedFetch";
-import { getOrCreateDraft, hentKlageForVedtak } from "@generated/ssr";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { getQueryClient } from "@api/queryClient";
+import { prefetchGetDraftQuery } from "@generated/ssr";
 import { hentSakForVedtak } from "@generated/ssr/sak-controller/sak-controller";
+import { hentSendtKlage } from "../../../_utils/hentSendtKlage";
 import { isKlageTilgjengelig } from "../../../_utils/isKlageTilgjengelig";
 import KlageForm from "./_components/KlageForm";
+import { Suspense } from "react";
 
 const Page = async ({ params }: { params: Promise<{ id: string; vedtakId: string }> }) => {
     const { id: fiksDigisosId, vedtakId } = await params;
-    if (!(await isKlageTilgjengelig(fiksDigisosId))) {
-        redirect(`/soknad/${fiksDigisosId}`);
-    }
+    const [sendtKlage, tilgjengelig] = await Promise.all([
+        hentSendtKlage(fiksDigisosId, vedtakId),
+        isKlageTilgjengelig(fiksDigisosId),
+    ]);
+    if (sendtKlage) redirect(`/klage/kvittering/${fiksDigisosId}/${sendtKlage.klageId}`);
+    if (!tilgjengelig) redirect(`/soknad/${fiksDigisosId}`);
 
-    let eksisterendeKlageId: string | undefined;
-    try {
-        const klage = await hentKlageForVedtak(fiksDigisosId, vedtakId);
-        eksisterendeKlageId = klage.klageId;
-    } catch (error) {
-        if (!(error instanceof AuthenticatedFetchError && error.status === 404)) throw error;
-    }
-    if (eksisterendeKlageId) {
-        redirect(`/klage/status/${fiksDigisosId}/${eksisterendeKlageId}`);
-    }
-
-    const [utkast, sak, t, tCrumbs] = await Promise.all([
-        getOrCreateDraft(fiksDigisosId, vedtakId),
+    const queryClient = getQueryClient();
+    prefetchGetDraftQuery(queryClient, fiksDigisosId, vedtakId);
+    const [sak, t, tCrumbs] = await Promise.all([
         hentSakForVedtak(fiksDigisosId, vedtakId),
         getTranslations("OpprettKlagePage"),
         getTranslations("StatusPage.breadcrumbs"),
@@ -45,17 +41,17 @@ const Page = async ({ params }: { params: Promise<{ id: string; vedtakId: string
                 <Heading size="xlarge" level="1">
                     {t("tittel")}
                 </Heading>
-                <KlageForm
-                    fiksDigisosId={fiksDigisosId}
-                    vedtakId={vedtakId}
-                    klageId={utkast.klageId}
-                    initialBegrunnelse={utkast.begrunnelse ?? ""}
-                    initialSistLagret={utkast.sistOppdatert}
-                    vedtaksbrev={sak.vedtaksBrev}
-                    vedtakMottatt={sak.vedtaksdato}
-                    soknadSendt={sak.soknadSendtDato}
-                    navKontor={sak.navEnhetNavn}
-                />
+                <Suspense>
+                    <HydrationBoundary state={dehydrate(queryClient)}>
+                        <KlageForm
+                            key={`${fiksDigisosId}/${vedtakId}`}
+                            fiksDigisosId={fiksDigisosId}
+                            vedtakId={vedtakId}
+                            vedtaksbrev={sak.vedtaksBrev}
+                            vedtakMottatt={sak.vedtaksdato}
+                        />
+                    </HydrationBoundary>
+                </Suspense>
             </VStack>
         </>
     );

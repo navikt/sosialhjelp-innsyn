@@ -1,26 +1,28 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { logger } from "@navikt/next-logger";
-import { deleteDraft } from "@generated/klage-controller/klage-controller";
+import { deleteDraft, getGetDraftQueryKey } from "@generated/klage-controller/klage-controller";
 import { deleteSubmission } from "@components/filopplasting/api/deleteSubmission";
 import type { DocumentState } from "@components/filopplasting/api/useDocumentState";
+import { invaliderKlageoversikt } from "../../../../_queries/invaliderKlage";
 
 interface Options {
     fiksDigisosId: string;
-    klageId: string;
+    vedtakId: string;
     docState: DocumentState;
-    avbrytLagring: () => void;
     lagringScope: { id: string };
 }
 
-export const useForkastKlage = ({ fiksDigisosId, klageId, docState, avbrytLagring, lagringScope }: Options) => {
+export const useForkastKlage = ({ fiksDigisosId, vedtakId, docState, lagringScope }: Options) => {
     const router = useRouter();
+    const queryClient = useQueryClient();
+    const queryKey = getGetDraftQueryKey(fiksDigisosId, vedtakId);
     const [visBekreftModal, setVisBekreftModal] = useState(false);
 
     const forkastMutation = useMutation({
         scope: lagringScope,
-        mutationFn: async () => {
+        mutationFn: async (klageId: string) => {
             const harOpplastinger = !!docState.uploads && docState.uploads.length > 0;
             if (harOpplastinger && docState.submissionId) {
                 try {
@@ -34,16 +36,13 @@ export const useForkastKlage = ({ fiksDigisosId, klageId, docState, avbrytLagrin
             await deleteDraft(fiksDigisosId, klageId);
         },
         onError: () => logger.warn("Sletting av klageutkast feilet ved forkasting av klage"),
-        onSuccess: () => {
-            setVisBekreftModal(false);
+        onSuccess: async () => {
+            await queryClient.cancelQueries({ queryKey });
+            queryClient.setQueryData(queryKey, null);
+            await invaliderKlageoversikt(queryClient, fiksDigisosId);
             router.replace(`/soknad/${fiksDigisosId}`);
         },
     });
-
-    const forkastKlage = () => {
-        avbrytLagring();
-        forkastMutation.mutate();
-    };
 
     const onForkastKlage = () => setVisBekreftModal(true);
 
@@ -51,7 +50,7 @@ export const useForkastKlage = ({ fiksDigisosId, klageId, docState, avbrytLagrin
         visBekreftModal,
         lukkBekreftModal: () => setVisBekreftModal(false),
         onForkastKlage,
-        forkastKlage,
+        forkastKlage: forkastMutation.mutate,
         isPending: forkastMutation.isPending,
         isError: forkastMutation.isError,
     };

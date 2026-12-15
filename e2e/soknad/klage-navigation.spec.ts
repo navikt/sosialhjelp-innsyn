@@ -44,12 +44,6 @@ test.beforeEach(async ({ request, baseURL }) => {
         vedtaksdato: new Date().toISOString(),
         navEnhetNavn: "Nav Oslo",
     });
-    await msw.mockEndpoint(`/api/v1/innsyn/${id}/klage/vedtak-1/utkast`, utkast(), "post");
-    await msw.mockEndpoint(
-        `/api/v1/innsyn/${id}/klage/${klageId}/begrunnelse/oppdater`,
-        "2025-11-21T10:00:00Z",
-        "post"
-    );
 });
 
 test.afterEach(async ({ request, baseURL }) => {
@@ -63,30 +57,61 @@ async function openForm(page: Page) {
     await expect(page.getByRole("textbox", { name: begrunnelseLabel })).toBeVisible();
 }
 
-test("creating a draft opens the form and autosaves the text", async ({ page }) => {
-    await openForm(page);
-
-    const saveRequest = page.waitForRequest(
-        (req) => req.method() === "POST" && req.url().includes(`/klage/${klageId}/begrunnelse/oppdater`)
-    );
-    await page.getByRole("textbox", { name: begrunnelseLabel }).fill("Min begrunnelse");
-
-    expect((await saveRequest).postDataJSON()).toMatchObject({
-        klageId,
-        vedtakId: "vedtak-1",
-        tekst: "Min begrunnelse",
+test("opening the form does not create a draft; leaving the text field saves it", async ({ page }) => {
+    const writes: unknown[] = [];
+    page.on("request", (request) => {
+        if (request.method() === "PUT" && request.url().endsWith("/vedtak-1/klage/utkast")) {
+            writes.push(request.postDataJSON());
+        }
     });
+    await openForm(page);
+    expect(writes).toHaveLength(0);
+
+    const textarea = page.getByRole("textbox", { name: begrunnelseLabel });
+    await textarea.fill("Min begrunnelse");
+    expect(writes).toHaveLength(0);
+    await textarea.press("Tab");
+    await expect(page.getByText(/Sist lagret:/)).toBeVisible();
+    expect(writes).toEqual([{ begrunnelse: "Min begrunnelse" }]);
 });
 
 test("an existing draft is resumed with the saved text", async ({ page, request, baseURL }) => {
     const msw = createMswHelper(request, baseURL!);
-    await msw.mockEndpoint(`/api/v1/innsyn/${id}/klage/vedtak-1/utkast`, utkast("Lagret begrunnelse"), "post");
+    await msw.mockEndpoint(`/api/v1/innsyn/${id}/vedtak-1/klage/utkast`, utkast("Lagret begrunnelse"));
 
     await page.goto(soknadUrl);
     await page.getByRole("link", { name: "Klag på vedtaket" }).click();
 
     await expect(page).toHaveURL(new RegExp(`${klageUrl}$`));
     await expect(page.getByRole("textbox", { name: begrunnelseLabel })).toHaveValue("Lagret begrunnelse");
+});
+
+test("reviews the saved draft and opens the receipt after submitting", async ({ page, request, baseURL }) => {
+    const msw = createMswHelper(request, baseURL!);
+    const draftUrl = `/api/v1/innsyn/${id}/vedtak-1/klage/utkast`;
+    await msw.mockEndpoint(draftUrl, utkast("Lagret begrunnelse"));
+    await msw.mockEndpoint(`/api/v1/innsyn/${id}/klage/${klageId}/send`, {}, "post");
+    await msw.mockEndpoint(`/api/v1/innsyn/${id}/klage/${klageId}`, {
+        digisosId: id,
+        vedtakId: "vedtak-1",
+        klageId,
+        klagePdf: {
+            filnavn: "klage.pdf",
+            datoLagtTil: "2025-11-21T10:00:00Z",
+            storrelse: 10,
+            type: "pdf",
+            url: "/klage.pdf",
+        },
+        opplastedeVedlegg: [],
+        ettersendelser: [],
+        timestampSendt: Date.parse("2025-11-21T10:00:00Z"),
+    });
+    await openForm(page);
+    await page.getByRole("button", { name: "Se oppsummering" }).click();
+    await expect(page).toHaveURL(new RegExp(`/klage/oppsummering/${id}/vedtak-1/${klageId}$`));
+    await expect(page.getByText("Lagret begrunnelse")).toBeVisible();
+    await page.getByRole("button", { name: "Send inn" }).click();
+    await expect(page).toHaveURL(new RegExp(`/klage/kvittering/${id}/${klageId}$`));
 });
 
 test("going back does not warn, also when the form has text", async ({ page }) => {

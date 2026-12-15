@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useEffectEvent, useReducer } from "react";
 import { eventstreamUrl, openEventChannel } from "@components/filopplasting/api/openEventChannel";
 import { useParams } from "next/navigation";
 
@@ -43,7 +43,7 @@ export type DocumentStateUpdate =
       }
     | { type: "clear" }
     | { type: "addUploads"; uploads: UploadState[] }
-    | { type: "removeUpload"; correlationId: string };
+    | { type: "removeUpload"; id: string };
 
 const documentStateReducer = (state: DocumentState, payload: DocumentStateUpdate): DocumentState => {
     const { type } = payload;
@@ -90,19 +90,19 @@ const documentStateReducer = (state: DocumentState, payload: DocumentStateUpdate
     if (type === "removeUpload") {
         return {
             ...state,
-            uploads: (state.uploads ?? []).filter((u) => u.correlationId !== payload.correlationId),
+            uploads: (state.uploads ?? []).filter((u) => u.id !== payload.id && u.correlationId !== payload.id),
         };
     }
     throw new Error("Unsupported type");
 };
 
 export const useDocumentState = (
-    id: string
+    id: string | undefined
 ): {
     state: DocumentState;
     resetState: () => void;
     addUploads: (uploads: UploadState[]) => void;
-    removeUpload: (correlationId: string) => void;
+    removeUpload: (id: string) => void;
     hasFiles: boolean;
     allValidated: boolean;
     allFilesUploaded: boolean;
@@ -114,17 +114,18 @@ export const useDocumentState = (
 
     const resetState = () => dispatch({ type: "clear" });
     const addUploads = (uploads: UploadState[]) => dispatch({ type: "addUploads", uploads });
-    const removeUpload = (correlationId: string) => dispatch({ type: "removeUpload", correlationId });
+    const removeUpload = (id: string) => dispatch({ type: "removeUpload", id });
 
     // Subscribe to server-sent events and send any state updates to the reducer
-    const onUpdate = (payload: Partial<DocumentState>) => {
+    const onUpdate = useEffectEvent((payload: Partial<DocumentState>) => {
         if (payload.error === "forbidden") {
             return dispatch({ type: "clear" });
         }
         dispatch({ type: "update", newState: payload });
-    };
+    });
     useEffect(() => {
-        return openEventChannel(eventstreamUrl(id, fiksDigisosId), onUpdate);
+        if (!id) return;
+        return openEventChannel(eventstreamUrl(id, fiksDigisosId), (payload) => onUpdate(payload));
     }, [id, fiksDigisosId]);
 
     const uploads = state.uploads ?? [];

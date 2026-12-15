@@ -1,6 +1,6 @@
 import { useDocumentState } from "@components/filopplasting/api/useDocumentState";
 
-export const useKlageVedlegg = (klageId: string) => {
+export const useKlageVedlegg = (klageId: string | undefined) => {
     const { state, addUploads, removeUpload, allFilesUploaded, allValidated, hasFormErrors } =
         useDocumentState(klageId);
     const uploads = state.uploads ?? [];
